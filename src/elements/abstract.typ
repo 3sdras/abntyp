@@ -27,9 +27,43 @@
   [#kw-list.join("; ")#final]
 }
 
+// Parágrafo único, sem enumeração de tópicos (NBR 6028:2021 4.1.2, requisito "deve").
+// Devolve o motivo da violação ou `none`. Quebras e espaços nas pontas são tolerados;
+// notas de rodapé não são inspecionadas (podem ter parágrafos próprios).
+#let _violacao-paragrafo-unico(x) = {
+  if type(x) != content { return none }
+  let f = x.func()
+  if f == footnote { return none }
+  if f in (enum.item, list.item, terms.item, enum, list, terms) { return "enumeração de tópicos (lista)" }
+  if f == parbreak { return "mais de um parágrafo (linha em branco no meio do texto)" }
+  if x.has("children") {
+    let cs = x.children
+    let _ponta(c) = type(c) == content and c.func() in (parbreak, [ ].func())
+    while cs.len() > 0 and _ponta(cs.first()) { cs = cs.slice(1) }
+    while cs.len() > 0 and _ponta(cs.last()) { cs = cs.slice(0, -1) }
+    for c in cs {
+      let r = _violacao-paragrafo-unico(c)
+      if r != none { return r }
+    }
+    return none
+  }
+  if x.has("child") { return _violacao-paragrafo-unico(x.child) }
+  if x.has("body") and type(x.body) == content { return _violacao-paragrafo-unico(x.body) }
+  none
+}
+
+// Interrompe a compilação se o resumo violar a NBR 6028:2021 4.1.2.
+#let _exigir-paragrafo-unico(conteudo, funcao: "resumo") = {
+  let motivo = _violacao-paragrafo-unico(conteudo)
+  if motivo != none {
+    panic(funcao + ": a NBR 6028:2021 4.1.2 exige que o resumo seja um parágrafo único, sem enumeração de tópicos; encontrado: " + motivo + ". Reescreva o texto como um só parágrafo corrido.")
+  }
+}
+
 /// Cria página de resumo conforme ABNT (NBR 6028:2021)
 /// - titulo: "RESUMO" ou "ABSTRACT" (sempre exibido em caixa alta e negrito, NBR 6024 4.1 h)
-/// - conteudo: texto do resumo em parágrafo único (150–500 palavras para trabalhos
+/// - conteudo: texto do resumo em parágrafo único, sem enumeração de tópicos (4.1.2;
+///   a compilação é interrompida se houver linha em branco no meio ou lista) (150–500 palavras para trabalhos
 ///   acadêmicos e relatórios; 100–250 para artigos; 50–100 para demais documentos — 4.1.8)
 /// - palavras-chave: lista de palavras-chave; saem separadas por ponto e vírgula
 ///   e finalizadas por ponto (NBR 6028:2021 4.1.7)
@@ -43,6 +77,7 @@
   rotulo-palavras-chave: "Palavras-chave",
   referencia: none,
 ) = {
+  _exigir-paragrafo-unico(conteudo, funcao: "resumo")
   abre-anverso()
 
   context {

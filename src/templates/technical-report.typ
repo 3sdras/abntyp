@@ -636,6 +636,7 @@
 /// As palavras-chave saem separadas por "; " e finalizadas por ponto (NBR 6028
 /// 4.1.7). O espaçamento é o do documento (`espacamento` de `relatorio()`).
 #let resumo-relatorio(conteudo, palavras-chave: (), referencia: none) = {
+  _exigir-paragrafo-unico(conteudo, funcao: "resumo-relatorio")
   abre-anverso()
 
   context {

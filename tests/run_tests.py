@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Suíte de regressão geométrica e estrutural do ABNTyp (NBR 14724:2024)."""
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -348,7 +349,10 @@ def test_nbr6024_6027_6028(tmpdir):
         idx_last_body = next(i for i, l in enumerate(rl) if "resumos acadêmicos." in l["text"])
         idx_kw = next(i for i, l in enumerate(rl) if l["text"].startswith("Palavras-chave:"))
         assert approx(rl[idx_kw]["top"] - rl[idx_last_body]["top"], 41.4, 0.5), f"6028 vão palavras-chave={rl[idx_kw]['top'] - rl[idx_last_body]['top']:.2f}pt"
-        assert rl[idx_kw]["text"].replace(" ;", ";").replace(" .", ".").endswith("ABNT."), \
+        # O marcador da nota (sobrescrito) pode ou não ser extraído entre "ABNT" e o ponto,
+        # conforme a fonte; o que importa é haver exatamente um ponto final.
+        assert re.search(r"ABNT\d*\.$", rl[idx_kw]["text"].replace(" ;", ";").replace(" .", ".")) \
+            and not rl[idx_kw]["text"].endswith(".."), \
             f"6028 kw com footnote perdeu ponto final: {rl[idx_kw]['text']}"
 
         # P2: foreign-abstract("Resumen") -> RESUMEN maiúsculo centralizado, sem ponto duplo mesmo em content formatado
@@ -446,6 +450,125 @@ def test_nbr6024_6027_6028(tmpdir):
 
     print("  [OK] nbr6024_6027_6028.typ")
 
+def test_nbr6028_paragrafo_unico(tmpdir):
+    """NBR 6028:2021 4.1.2 ("deve"): resumo em parágrafo único, sem enumeração de tópicos."""
+    cabecalho = '#import "/lib.typ": *\n#show: normas-abnt\n'
+    aceitos = {
+        "simples": '#resumo([Texto único com _itálico_ e *negrito*.], palavras-chave: ("a",))',
+        "pontas": '#resumo[\n\nTexto com linhas em branco só nas pontas.\n\n]',
+        "nota": '#resumo[Texto com nota#footnote[Nota com\n\ndois parágrafos.] no meio.]',
+        "set-rule": '#resumo[#set text(lang: "pt")\nTexto após regra set.]',
+    }
+    recusados = {
+        "dois-paragrafos": ('#resumo[Primeiro.\n\nSegundo.]', "mais de um parágrafo"),
+        "lista": ('#resumo[Texto:\n- um;\n- dois.]', "enumeração de tópicos"),
+        "enumeracao": ('#resumo[Texto:\n+ um;\n+ dois.]', "enumeração de tópicos"),
+        "apos-set-rule": ('#resumo[#set text(lang: "pt")\nUm.\n\nDois.]', "mais de um parágrafo"),
+        "estrangeiro": ('#foreign-abstract(conteudo: [One.\n\nTwo.])', "mais de um parágrafo"),
+        "relatorio": ('#resumo-relatorio[Um.\n\nDois.]', "mais de um parágrafo"),
+    }
+    def compila(nome, corpo):
+        with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_6028_", suffix=".typ", delete=False) as f:
+            f.write(cabecalho + corpo + "\n")
+            src = f.name
+        try:
+            return subprocess.run(
+                ["typst", "compile", "--root", ROOT, src, os.path.join(tmpdir, nome + ".pdf")],
+                capture_output=True, text=True,
+            )
+        finally:
+            os.remove(src)
+    for nome, corpo in aceitos.items():
+        res = compila(nome, corpo)
+        assert res.returncode == 0, f"6028 4.1.2: caso válido '{nome}' recusado:\n{res.stderr}"
+    for nome, (corpo, motivo) in recusados.items():
+        res = compila(nome, corpo)
+        assert res.returncode != 0, f"6028 4.1.2: caso '{nome}' deveria interromper a compilação"
+        assert "NBR 6028:2021 4.1.2" in res.stderr and motivo in res.stderr, \
+            f"6028 4.1.2: mensagem inesperada em '{nome}':\n{res.stderr}"
+    print("  [OK] nbr6028 4.1.2 (parágrafo único, sem enumeração de tópicos)")
+
+def test_nbr6022_artigo(tmpdir):
+    pdf_path = os.path.join(tmpdir, "nbr6022_artigo.pdf")
+    compile_typ(os.path.join(TESTS_DIR, "nbr6022_artigo.typ"), pdf_path)
+
+    with pdfplumber.open(pdf_path) as pdf:
+        p1 = pdf.pages[0]
+        full_text = "\n".join(p.extract_text() or "" for p in pdf.pages)
+
+        # 6.1: paginação visível desde a p. 1 em tamanho menor uniforme (10pt) à direita (538.6pt)
+        for pi, p in enumerate(pdf.pages, 1):
+            hn = header_nums(p)
+            assert len(hn) == 1 and hn[0]["text"] == str(pi), f"6022 6.1 p.{pi} header={hn}"
+            assert approx(hn[0]["size"], 10.0, 0.1), f"6022 6.1 paginação size={hn[0]['size']} != 10pt"
+            assert approx(hn[0]["x1"], 538.6, 0.6), f"6022 6.1 paginação x1={hn[0]['x1']}"
+
+        # 5.1: ordem dos pré-textuais (título -> título-en -> autores -> RESUMO -> ABSTRACT -> datas -> DOI -> 1 INTRODUÇÃO)
+        ordem = [
+            "CONFORMIDADE NORMATIVA DE ARTIGOS CIENTÍFICOS:",
+            "Normative compliance of scientific articles",
+            "Ana Silva",
+            "RESUMO",
+            "Palavras-chave:",
+            "ABSTRACT",
+            "Keywords:",
+            "Data de submissão: 10 de março de 2026.",
+            "Data de aprovação: 20 de abril de 2026.",
+            "DOI: https://doi.org/10.5555/nbr6022.2026.01",
+            "1 INTRODUÇÃO",
+        ]
+        pos = [full_text.index(tok) for tok in ordem]
+        assert pos == sorted(pos), f"6022 5.1 ordem pré-textual incorreta: {list(zip(ordem, pos))}"
+        # Sem ponto duplo nas datas ou nas palavras-chave formatadas / com footnote
+        assert ".." not in full_text, f"6022/6028 ponto duplo encontrado:\n{full_text}"
+        assert "Aedes aegypti." in full_text.replace(" .", "."), "6022 5.1.3 palavra-chave formatada falhou"
+
+        # 5.1.2: afiliações com sistema de chamada próprio (* e †), distinto da nota do corpo
+        p1_words = p1.extract_words(extra_attrs=["size"])
+        assert any(w["text"] == "*" for w in p1_words) and any(w["text"] == "†" for w in p1_words), \
+            "6022 5.1.2: afiliações devem usar símbolos (*, †)"
+        fn_lines = [l for l in lines_on_page(p1) if l["top"] > 690]
+        assert any("Doutora em Ciência" in l["text"] and approx(l["size"], 10.0, 0.1) for l in fn_lines), \
+            f"6022 6.1 nota de afiliação != 10pt: {fn_lines}"
+
+        # 6.1: citação longa, legenda de figura, fonte e nota todos em 10pt uniforme
+        all_lines = []
+        for p in pdf.pages:
+            all_lines.extend(lines_on_page(p))
+        for tok in ("Citação direta com mais de três linhas", "Figura 1 —", "Fonte: Elaborado", "Nota: Nota explicativa"):
+            line = next(l for l in all_lines if tok in l["text"])
+            assert approx(line["size"], 10.0, 0.1), f"6022 6.1 '{tok}' size={line['size']} != 10pt"
+
+        # 6.5: equação numerada (1) alinhada à direita
+        eq_num = next(
+            w for p in pdf.pages for w in p.extract_words()
+            if w["text"] == "(1)" and w["top"] >= 75
+        )
+        assert approx(eq_num["x1"], 538.6, 1.0), f"6022 6.5 equação (1) fora da margem direita: {eq_num}"
+
+        # 5.3: pós-textuais na ordem (REFERÊNCIAS -> APÊNDICE A -> ANEXO A -> AGRADECIMENTOS) e centralizados
+        pos_post = [full_text.index(t) for t in ("REFERÊNCIAS", "APÊNDICE A —", "ANEXO A —", "AGRADECIMENTOS")]
+        assert pos_post == sorted(pos_post), f"6022 5.3 ordem pós-textual incorreta: {pos_post}"
+        for titulo in ("REFERÊNCIAS", "APÊNDICE A — INSTRUMENTO DE COLETA", "ANEXO A — DOCUMENTO EXTERNO", "AGRADECIMENTOS"):
+            tl = next(l for l in all_lines if l["text"] == titulo)
+            assert approx((tl["x0"] + tl["x1"]) / 2, 311.8, 1.5), f"6022 5.3 '{titulo}' não centralizado: {tl}"
+
+    # 5.1.3 / 6028 4.1.2: resumo do artigo também rejeita mais de um parágrafo
+    with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_6022_", suffix=".typ", delete=False) as f:
+        f.write('#import "/lib.typ": *\n#show: artigo.with(titulo: "T", resumo: [Um.\n\nDois.])\n= Intro\nTexto.\n')
+        src_bad = f.name
+    try:
+        res_bad = subprocess.run(
+            ["typst", "compile", "--root", ROOT, src_bad, os.path.join(tmpdir, "bad6022.pdf")],
+            capture_output=True, text=True,
+        )
+    finally:
+        os.unlink(src_bad)
+    assert res_bad.returncode != 0 and "NBR 6028:2021 4.1.2" in res_bad.stderr, \
+        f"6022/6028: resumo do artigo deveria recusar 2 parágrafos:\n{res_bad.stderr}"
+
+    print("  [OK] nbr6022_artigo.typ")
+
 def test_examples(tmpdir):
     ex_dir = os.path.join(ROOT, "examples")
     for name in sorted(os.listdir(ex_dir)):
@@ -463,6 +586,8 @@ def main():
         test_nbr10520_numerico(tmpdir)
         test_nbr6023_referencias(tmpdir)
         test_nbr6024_6027_6028(tmpdir)
+        test_nbr6028_paragrafo_unico(tmpdir)
+        test_nbr6022_artigo(tmpdir)
         test_examples(tmpdir)
     print("\nTodos os testes passaram.")
 

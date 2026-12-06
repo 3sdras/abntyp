@@ -5,22 +5,49 @@
 #import "../core/fonts.typ": *
 #import "../core/spacing.typ": *
 #import "../core/dates.typ": format-date
+#import "../elements/abstract.typ": _formatar-palavras-chave, _texto-plano, _exigir-paragrafo-unico
 #import "../references/bibliography.typ": *
 
-// Data como o autor der: texto/conteúdo, ou datetime (vira "4 de abril de 2018")
-#let _data-artigo(d) = if type(d) == datetime { format-date(d) } else { d }
+// Data como o autor der: texto/conteúdo, ou datetime (vira "4 de abril de 2018"),
+// sem duplicar o ponto final.
+#let _data-artigo(d) = {
+  let v = if type(d) == datetime { format-date(d) } else { d }
+  let final = if _texto-plano(v).trim().ends-with(".") { "" } else { "." }
+  [#v#final]
+}
 
-// Bloco de resumo (NBR 6022 6.2; NBR 6028): título centralizado em negrito, texto sem
-// recuo, palavras-chave separadas por "; " e finalizadas por ponto (como no TCC)
+// Bloco de resumo (NBR 6022:2018 5.1.3; NBR 6028:2021): título centralizado em
+// caixa alta e negrito, texto sem recuo seguindo o espaçamento do artigo,
+// palavras-chave separadas por "; " e finalizadas por ponto único.
 #let _bloco-resumo(rotulo, texto, rotulo-palavras, palavras) = {
-  set par(first-line-indent: 0pt)
-  align(center, text(weight: "bold", rotulo))
-  texto
-  if palavras.len() > 0 {
-    parbreak()
-    [*#rotulo-palavras:* #(palavras,).flatten().join("; ").]
+  _exigir-paragrafo-unico(texto, funcao: "artigo (" + lower(rotulo) + ")")
+  context {
+    let k = abnt-fator-titulo.get()
+    let vao = 2 * k * 1.15em - (abnt-top-edge - abnt-bottom-edge)
+
+    block(sticky: true, above: 0pt, below: vao, width: 100%, align(center)[
+      #text(weight: "bold", size: 12pt, upper(rotulo))
+    ])
+
+    set par(
+      leading: abnt-leading(k),
+      spacing: abnt-leading(k),
+      first-line-indent: 0pt,
+      justify: true,
+    )
+
+    texto
+
+    let kw-formatado = _formatar-palavras-chave(palavras)
+    if kw-formatado != none {
+      block(above: vao, below: vao, width: 100%)[
+        #set par(first-line-indent: 0pt)
+        *#rotulo-palavras:* #kw-formatado
+      ]
+    } else {
+      v(vao)
+    }
   }
-  v(2em)
 }
 
 // Elementos pré-textuais do artigo (NBR 6022 5.1), na ordem do esquema 1: título,
@@ -57,17 +84,23 @@
 
   v(1em)
 
-  // Autores
+  // Autores: afiliação em nota com sistema de chamada próprio (*, †, ‡),
+  // distinto das notas/citações do texto (NBR 6022:2018 5.1.2).
+  let tem-afiliacao = false
   for autor in autores {
     align(center)[
       #text(size: 12pt, autor.name)
       #if "affiliation" in autor {
-        footnote(autor.affiliation)
+        tem-afiliacao = true
+        footnote(numbering: "*", autor.affiliation)
       }
     ]
   }
+  if tem-afiliacao {
+    counter(footnote).update(0)
+  }
 
-  v(2em)
+  v(1.5em)
 
   if resumo != none {
     _bloco-resumo("RESUMO", resumo, "Palavras-chave", palavras-chave)
@@ -81,11 +114,11 @@
   if submissao != none or aprovacao != none or doi != none {
     set par(first-line-indent: 0pt)
     let linhas = ()
-    if submissao != none { linhas.push([*Data de submissão:* #_data-artigo(submissao).]) }
-    if aprovacao != none { linhas.push([*Data de aprovação:* #_data-artigo(aprovacao).]) }
+    if submissao != none { linhas.push([*Data de submissão:* #_data-artigo(submissao)]) }
+    if aprovacao != none { linhas.push([*Data de aprovação:* #_data-artigo(aprovacao)]) }
     if doi != none { linhas.push([*DOI:* #doi]) }
     linhas.join(linebreak())
-    v(2em)
+    v(1.5em)
   }
 }
 
@@ -169,11 +202,17 @@
 
   set par(leading: abnt-leading(k), spacing: abnt-leading(k))
 
-  // Paginação visível desde o início para artigos
+  // Paginação visível desde o início em tamanho menor e uniforme (10pt, NBR 6022:2018 6.1)
   set page(
-    numbering: "1",
-    number-align: top + right,
+    header: context align(right, text(size: 10pt, str(counter(page).get().first()))),
+    numbering: none,
   )
+
+  // Legendas de ilustrações e tabelas em tamanho menor e uniforme (10pt, NBR 6022:2018 6.1)
+  show figure.caption: set text(size: 10pt)
+
+  // Equações destacadas numeradas com algarismos arábicos entre parênteses à direita (NBR 6022:2018 6.5)
+  set math.equation(numbering: "(1)")
 
   _cabecalho-artigo(
     titulo: titulo,
