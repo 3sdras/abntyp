@@ -227,7 +227,10 @@ def verificar_refs(pdf_path):
         t = t.strip()
         if not t:
             continue
-        if itens and not re.match(r"[A-ZÀ-Ú]{2,}[A-ZÀ-Ú .'-]*,|[A-ZÀ-Úa-zà-ú][^.]*\. ", t):
+        sobrenome = re.match(r"[A-ZÀ-Ú]{2,}[A-ZÀ-Ú .'-]*,", t)
+        titulo = (re.match(r"[A-ZÀ-Ú][^.]*\. ", t) and itens and itens[-1].endswith(".")
+                  and not re.match(r"(DOI|ISSN|ISBN|Disponível|Acesso)\b", t))
+        if itens and not (sobrenome or titulo):
             itens[-1] += " " + t
         else:
             itens.append(t)
@@ -295,6 +298,21 @@ def verificar_refs(pdf_path):
         out.append(("FALHA", "data-provavel-lista", f"«{entrada('Ano provável')}» sem [2020?]"))
     if "[2020?]" not in chamada("MARCA-CIT-INCERTA"):
         out.append(("FALHA", "data-provavel-chamada", f"saiu {chamada('MARCA-CIT-INCERTA')}"))
+
+    # NBR 6023:2025 (typst >= 0.14): DOI:, e-localização, type de artigo, suplemento, tese
+    if "DOI: 10.1590/S1980-220X2017020403304" not in entrada("Fatores associados"):
+        out.append(("FALHA", "2025-doi", f"esperado 'DOI: 10.1590/…' (7.2.2, 7.7.6): «{entrada('Fatores associados')}»"))
+    if "v. 52, e03304, 2018." not in entrada("Fatores associados"):
+        out.append(("FALHA", "2025-e-localizacao", f"esperado 'v. 52, e03304, 2018.' (7.7.6 ex. 8): "
+                    f"«{entrada('Fatores associados')}»"))
+    if "Resenha" in entrada("Resenha sem página").split("Revista Y")[-1]:
+        out.append(("FALHA", "artigo-type", f"type de @article impresso no lugar da página: "
+                    f"«{entrada('Resenha sem página')}»"))
+    if not entrada("Reticuloperitonite traumática").endswith("2011. Suplemento 3."):
+        out.append(("FALHA", "2025-suplemento", f"suplemento deve vir após a data (7.7.4): "
+                    f"«{entrada('Reticuloperitonite traumática')}»"))
+    if "Tese (Doutorado em Física) – Universidade Federal de Jataí" not in entrada("Tese de teste"):
+        out.append(("FALHA", "tese-tipo", f"tipo do trabalho acadêmico ausente (7.1.2): «{entrada('Tese de teste')}»"))
 
     # --- ATENÇÃO: dependem de decisão do usuário ---
     # Data ausente: decisão do usuário (2026-12-06) = marcador [s. d.], itálico, com espaço

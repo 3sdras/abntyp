@@ -9,11 +9,12 @@ rodar o kit não grava nada nas pastas do usuário.
 
 ```bash
 cd ~/mnt/ABNTypst                              # raiz do repositório
-bash tests/auditor/preparar.sh                 # Typst 0.14.2 + 0.13.1, fontes, pdfplumber (~30 s)
+bash tests/auditor/preparar.sh                 # Typst 0.14.2 (mínimo do pacote) + 0.15.1, fontes, pdfplumber (~30 s)
 python3 tests/auditor/rodar_casos.py --suite   # linha de base (suíte + casos-limite, 2 versões)
 ```
 
-`preparar.sh 0.15.1 0.14.2 0.13.1` instala outras versões; a primeira vira o padrão.
+`preparar.sh 0.15.1 0.14.2` instala outras versões; a primeira vira o padrão. O `compiler` mínimo do
+pacote é 0.14.0 (typst.toml): não audite em 0.13.
 
 ## Ferramentas
 
@@ -27,8 +28,8 @@ python3 tests/auditor/rodar_casos.py --suite   # linha de base (suíte + casos-l
 | `casos/casos-limite.typ` | Documento com os casos que já pegaram regressões; parâmetros por `--input` | `medir.py tests/auditor/casos/casos-limite.typ --input frente-verso=true -m cabecalho` |
 | `casos/referencias-6023.typ` + `.bib` | 21 obras e 7 chamadas que pegaram defeitos na auditoria da 6023 (e regressões da 10520) | `medir.py tests/auditor/casos/referencias-6023.typ -m refs --grep 'COSTA'` |
 
-Todos aceitam `-h`. Para usar outra versão: `--typst 0.13.1` (`medir.py`, `rodar_casos.py`)
-ou o caminho do binário (`comparar.py --typst ~/.cache/abntyp-auditor/bin/typst-0.13.1`).
+Todos aceitam `-h`. Para usar outra versão: `--typst 0.15.1` (`medir.py`, `rodar_casos.py`)
+ou o caminho do binário (`comparar.py --typst ~/.cache/abntyp-auditor/bin/typst-0.15.1`).
 
 ## Referências calibradas
 
@@ -66,6 +67,8 @@ ou o caminho do binário (`comparar.py --typst ~/.cache/abntyp-auditor/bin/typst
 | `10520-6.1.7-csl` | ATENÇÃO | `@a @b` do mesmo autor dá `(Souza, 2001; Souza, 2002)`: limitação aceita (ver Decisões) | 10520 6.1.7 |
 | `10520-6.1.8` | FALHA | autores diferentes na mesma chamada separados por `; ` | 10520 6.1.8 |
 | `10520-6.1.6`, `-grupo` | FALHA | letras a, b na ordem da lista e dentro da chamada; o caso cita Zebra **antes** de Abelha | 10520 6.1.6 ("conforme a lista de referências") |
+| `2025-doi`, `2025-e-localizacao`, `2025-suplemento` | FALHA | `DOI: 10…` com dois-pontos; `eid = {e03304}` → `v. 52, e03304, 2018.` (zero preservado, sem prefixo); suplemento após a data | 6023:2025 7.2.2, 7.7.4, 7.7.6 |
+| `artigo-type`, `tese-tipo` | FALHA | `type` de `@article` não vaza para o lugar da página; tese mostra `Tese (Doutorado em …) – Instituição` | 6023:2025 7.1.2 |
 | `data-provavel-*` | FALHA | `date = {2020?}` → `[2020?]` na lista e na chamada | 6023 8.6.1.3 |
 | `s-d-forma`, `s-d-ausente` | FALHA | data ausente sai exatamente *[s. d.]* (itálico, com espaço), na lista e na chamada | decisão do usuário (ver Decisões) |
 | `6023-9.1-titulo` | ATENÇÃO | mesmo autor e ano: título em ordem alfabética. Conflita com 6.1.6 enquanto o Typst der letras pela ordem de citação | 6023 9.1 |
@@ -87,7 +90,9 @@ para não ser "corrigido" de novo.
 | Título sem autor (6023 8.1.4) | Contorno: 1ª palavra em MAIÚSCULAS no `.bib` | CSL 1.0 não põe só a 1ª palavra (com artigo/monossílabo, 8.2.1) em maiúsculas | documentado em `bibliography.typ` |
 | Data provável | Só `date = {2020?}` funciona; `year = {2020?}` perde o `?`; `date = {2019~}` sai `[2019?]` em vez de `[ca. 2019]` | `is-uncertain-date` do hayagriva não distingue aproximado de incerto | 664caf7 |
 | `[s. d.]` | **Mantido** como marcador visível, em itálico; a documentação orienta `date = {1993?}` | Decisão do usuário (2026-12-06): forma mais difundida no Brasil. A 6023:2018/2020 não o prevê (8.6.1.3 exige ano estimado), e o CSL não pode inventar um ano | 2026-12-06 |
-| Edição da norma | Auditoria feita contra a **6023:2018, versão corrigida 2:2020**. Existe a **6023:2025** (3ª ed., 21/05/2025): revisar ISSN (passa a complementar), suplemento após a data, e-localização em artigo eletrônico, cidade de evento opcional, jurisprudência | Pendente | — |
+| Edição da norma | Auditoria refeita contra a **6023:2025** (texto por OCR em `ABNT/NBR-6023-2025.md`). Mudou e afeta o ABNTyp: `DOI:` com dois-pontos, e-localização, suplemento após a data. Não afeta: ISSN complementar, cidade de evento opcional, jurisprudência (manual). Anexo B: *ca.*, *et al.*, *s. l.*, *s. n.* em itálico; saiu `Supl.` | 2026-12-06 |
+| e-localização | `eid = {e03304}` no `.bib`: `abnt-bibliography()` reescreve `eid` → `type` (CSL `genre`, literal) só em `@article`, neutralizando um `type` prévio. Limitação: a reescrita é textual; `, type =`/`, eid =` **dentro do valor** de outro campo é alterado | hayagriva descarta `eid` e tira zeros de `pages`/`number` | 2026-12-06 |
+| Versão mínima | `compiler = "0.14.0"` | No 0.13 o hayagriva não repassa `type` → `genre`: sumiam a e-localização e o tipo de tese (7.1.2) | 2026-12-06 |
 
 Antes de propor mudança em CSL: rode `rodar_casos.py` também numa cópia com a proposta
 (`--raiz`) e confira as verificações **vizinhas**, não só a que a proposta corrige.

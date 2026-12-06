@@ -4,12 +4,12 @@
 # ferramentas usadas pelos scripts. Rodar uma vez por sessão (a VM é zerada).
 #
 # Uso:  bash tests/auditor/preparar.sh [versão ...]
-#       (padrão: 0.14.2 0.13.1 — a primeira vira o `typst` padrão;
-#        0.13.x é o `compiler` mínimo declarado em typst.toml)
+#       (padrão: 0.14.2 0.15.1 — a primeira vira o `typst` padrão;
+#        0.14.x é o `compiler` mínimo declarado em typst.toml desde a auditoria da 6023:2025)
 set -euo pipefail
 CACHE="${ABNTYP_AUDITOR_CACHE:-$HOME/.cache/abntyp-auditor}"
 VERSOES=("$@")
-[ ${#VERSOES[@]} -eq 0 ] && VERSOES=(0.14.2 0.13.1)
+[ ${#VERSOES[@]} -eq 0 ] && VERSOES=(0.14.2 0.15.1)
 
 ARCH=$(uname -m)
 case "$(uname -s)" in
