@@ -554,7 +554,7 @@
 ) = {
   if itens.len() == 0 { return }
   abre-anverso()
-  [#box(width: 0pt, height: 0pt) <abnt-nao-numerada>]
+  [#box(width: 0pt, height: 0pt) <abnt-nao-numerada-ini>]
   context _errata-pag.update(counter(page).get().first())
 
   context {
@@ -601,10 +601,11 @@
   // Ajusta o contador ANTES da quebra de página para que o cabeçalho da página
   // seguinte já leia o número correto (inclusive em `paginacao: "todas"`).
   // Em frente-verso, se a errata termina em anverso (ímpar), o verso em branco
-  // também sai da contagem.
+  // também sai da contagem e da numeração.
   context {
     let p = _errata-pag.get()
     let extra = if abnt-frente-verso.get() and calc.odd(here().page()) { 1 } else { 0 }
+    [#std.metadata(extra) <abnt-nao-numerada-fim>]
     if p != none {
       counter(page).update(p - 1 - extra)
     }

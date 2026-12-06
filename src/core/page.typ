@@ -117,10 +117,13 @@
     } else if textuais.len() > 0 {
       textuais.first().location().position().page
     } else { none }
-    // Verso da folha de rosto (ficha catalográfica) e páginas marcadas como não
-    // numeradas (ex.: errata) não recebem número (NBR 14724 5.3, 4.2.1.2)
+    // Verso da folha de rosto (ficha catalográfica) e páginas/intervalos marcados como
+    // não numerados (ex.: errata de uma ou mais páginas) não recebem número (14724 5.3, 4.2.1.2)
     let nao-numeradas = (query(<abnt-ficha>) + query(<abnt-nao-numerada>)).map(m => m.location().position().page)
-    if primeira != none and atual >= primeira and atual >= inicio and atual not in nao-numeradas {
+    let inis = query(<abnt-nao-numerada-ini>).map(m => m.location().position().page)
+    let fims = query(<abnt-nao-numerada-fim>).map(m => m.location().position().page + if m.func() == metadata { m.value } else { 0 })
+    let em-faixa = inis.zip(fims).any(((a, b)) => atual >= a and atual <= b)
+    if primeira != none and atual >= primeira and atual >= inicio and atual not in nao-numeradas and not em-faixa {
       let lado = if centro { center } else if frente-verso and calc.even(atual) { left } else { right }
       // Na folha de rosto (`atual == inicio`), o cabeçalho é avaliado antes de
       // `marcar-folha-rosto()` atualizar `counter(page)`: usar `abnt-pagina-inicial`.
