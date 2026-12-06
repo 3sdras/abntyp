@@ -258,6 +258,47 @@ def test_nbr10520_numerico(tmpdir):
 
     print("  [OK] nbr10520_numerico.typ")
 
+def test_nbr6023_referencias(tmpdir):
+    pdf_path = os.path.join(tmpdir, "nbr6023.pdf")
+    compile_typ(os.path.join(TESTS_DIR, "nbr6023_referencias.typ"), pdf_path)
+
+    with pdfplumber.open(pdf_path) as pdf:
+        full_text = "\n".join(p.extract_text() or "" for p in pdf.pages)
+        # A1: [S. l.: s. n.], [s. d.] completo com ponto e colchetes fechados
+        assert "[S. l.: s. n.], [s. d.]." in full_text, f"A1 falhou:\n{full_text}"
+        assert "[S. l:" not in full_text, "A1: ainda falta ponto em S. l."
+        # A6: sem espaço duplo antes de [S. l.]: Atlas
+        assert "Livro sem local. [S. l.]: Atlas, 2020." in full_text, f"A6 falhou:\n{full_text}"
+        assert "  [S. l.]" not in full_text, "A6: espaço duplo antes de [S. l.]"
+        # A2: et al. em itálico na lista de referências
+        italic_words = {
+            w["text"]
+            for p in pdf.pages[1:]
+            for w in p.extract_words(extra_attrs=["fontname"])
+            if "Italic" in w["fontname"] or "Oblique" in w["fontname"]
+        }
+        for tok in ("et", "al", "S.", "l.:", "s.", "n.", "l."):
+            assert tok in italic_words, f"A2/A5 falhou: '{tok}' não está em itálico ({italic_words})"
+        # A3: desempate por título ordena Abelha antes de Zebra na lista (9.1)
+        # (As letras a/b em chamadas separadas seguem ordem de aparição — bug R17 do hayagriva)
+        idx_abelha = full_text.index("COSTA, Davi. Abelha.")
+        idx_zebra = full_text.index("COSTA, Davi. Zebra.")
+        assert idx_abelha < idx_zebra, "A3: Abelha deve vir antes de Zebra"
+        # A4: date = {2020?} gera [2020?] na chamada e na lista
+        assert "(Mendes, [2020?])" in full_text, f"A4 chamada falhou:\n{full_text}"
+        assert "Goiânia: UFG, [2020?]." in full_text, f"A4 lista falhou:\n{full_text}"
+        # N2: sem citação vazia "; ;"
+        assert "; ;" not in full_text, f"N2 falhou (citação vazia):\n{full_text}"
+        assert "(Aznar, 1957; Aznar, [s. d.]; Neves, 2011)" in full_text, f"N2 texto:\n{full_text}"
+        # N3: @inproceedings sem eventtitle não gera "In: 2011"
+        assert "In: 2011" not in full_text, f"N3 falhou:\n{full_text}"
+        assert "In: Anais do Congresso. São Paulo: USP, 2011." in full_text, f"N3 texto:\n{full_text}"
+        # N4: @report com institution não põe UFJ antes do título e usa UFJ como publicadora
+        assert "RAMOS, Ivo. UFJ." not in full_text, f"N4 falhou:\n{full_text}"
+        assert "RAMOS, Ivo. Relatório técnico. Jataí: UFJ, 2022." in full_text, f"N4 texto:\n{full_text}"
+
+    print("  [OK] nbr6023_referencias.typ")
+
 def test_examples(tmpdir):
     ex_dir = os.path.join(ROOT, "examples")
     for name in sorted(os.listdir(ex_dir)):
@@ -273,6 +314,7 @@ def main():
         test_relatorio_errata(tmpdir)
         test_nbr10520_autordata(tmpdir)
         test_nbr10520_numerico(tmpdir)
+        test_nbr6023_referencias(tmpdir)
         test_examples(tmpdir)
     print("\nTodos os testes passaram.")
 

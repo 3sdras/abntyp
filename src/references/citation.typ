@@ -528,11 +528,11 @@
   if type(x) == str and x.ends-with(".") { x } else { [#x.] }
 }
 
-// Local e editora: [S. l.: s. n.] quando faltam os dois (NBR 6023, 8.4.4 e 8.5.6)
+// Local e editora: [S. l.: s. n.] quando faltam os dois (NBR 6023, 8.4.4 e 8.5.6; itálico nas expressões latinas)
 #let _abnt-local-editora(local, editora) = {
-  if local == none and editora == none { [[S. l.: s. n.]] }
-  else if local == none { [[S. l.]: #editora] }
-  else if editora == none { [#local: [s. n.]] }
+  if local == none and editora == none { [[#emph[S. l.]: #emph[s. n.]]] }
+  else if local == none { [[#emph[S. l.]]: #editora] }
+  else if editora == none { [#local: [#emph[s. n.]]] }
   else { [#local: #editora] }
 }
 
@@ -587,7 +587,7 @@
   if autor != none { _abnt-com-ponto(_abnt-autor-ref(autor)); [ ] }
   if titulo != none { [#titulo. ] }
   if revista != none { strong(revista) }
-  if local != none { [, #local] } else { [, [s. l.]] }
+  if local != none { [, #local] } else { [, [#emph[s. l.]]] }
   if volume != none { [, v. #volume] }
   if numero != none { [, n. #numero] }
   if paginas != none { [, p. #paginas] }
@@ -610,7 +610,7 @@
 ) = _abnt-ref-bloco({
   if autor != none { _abnt-com-ponto(_abnt-autor-ref(autor)); [ ] }
   if titulo != none { strong(titulo); [. ] }
-  if site != none { [#site] } else { [[S. l.: s. n.]] }
+  if site != none { [#site] } else { [[#emph[S. l.]: #emph[s. n.]]] }
   if ano != none { [, #ano] }
   [. ]
   if url != none { [Disponível em: #url. ] }

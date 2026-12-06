@@ -122,14 +122,18 @@
           <name-part name="family" text-case="uppercase"/>
           <name-part name="given"/>
         </name>
-        <et-al font-style="normal"/>
+        <et-al font-style="italic"/>
         <label form="short" plural="never" prefix=" (" suffix=".)"/>
         <substitute>
           <names variable="translator"/>
           <text variable="title"/>
         </substitute>
       </names>
-      <text variable="authority"/>
+      <choose>
+        <if type="report" match="none">
+          <text variable="authority"/>
+        </if>
+      </choose>
     </group>
   </macro>
   <macro name="author-short">
@@ -162,13 +166,17 @@
           <name-part name="family" text-case="uppercase"/>
           <name-part name="given"/>
         </name>
-        <et-al/>
+        <et-al font-style="italic"/>
         <label form="short"/>
         <substitute>
           <text macro="title"/>
         </substitute>
       </names>
-      <text variable="authority"/>
+      <choose>
+        <if type="report" match="none">
+          <text variable="authority"/>
+        </if>
+      </choose>
     </group>
   </macro>
   <macro name="url">
@@ -251,20 +259,23 @@
       </if>
       <else>
         <choose>
-          <if match="any" variable="publisher-place publisher">
+          <if match="any" variable="publisher-place publisher authority">
             <choose>
               <if variable="publisher-place">
                 <text variable="publisher-place" suffix=": "/>
               </if>
               <else-if type="entry-encyclopedia"/>
               <else>
-                <text value="S. l." font-style="italic" prefix=" [" suffix="]: "/>
+                <text value="S. l." font-style="italic" prefix="[" suffix="]: "/>
               </else>
             </choose>
             <choose>
               <if variable="publisher">
                 <text variable="publisher"/>
               </if>
+              <else-if type="report" variable="authority" match="all">
+                <text variable="authority"/>
+              </else-if>
               <else>
                 <text value="s. n." font-style="italic" prefix="[" suffix="]"/>
               </else>
@@ -281,28 +292,32 @@
     </choose>
   </macro>
   <macro name="event">
-    <group delimiter=", ">
-      <text variable="event" text-case="uppercase"/>
-      <text variable="edition" suffix="."/>
-      <choose>
-        <if match="any" variable="event-date">
-          <date date-parts="year" form="text" variable="event-date">
-            <date-part name="year"/>
-          </date>
-        </if>
-        <else>
-          <text macro="issued-year"/>
-        </else>
-      </choose>
-      <choose>
-        <if match="any" variable="event-place">
-          <text variable="event-place"/>
-        </if>
-        <else>
-          <text variable="publisher-place"/>
-        </else>
-      </choose>
-    </group>
+    <choose>
+      <if variable="event">
+        <group delimiter=", ">
+          <text variable="event" text-case="uppercase"/>
+          <text variable="edition" suffix="."/>
+          <choose>
+            <if match="any" variable="event-date">
+              <date date-parts="year" form="text" variable="event-date">
+                <date-part name="year"/>
+              </date>
+            </if>
+            <else>
+              <text macro="issued-year"/>
+            </else>
+          </choose>
+          <choose>
+            <if match="any" variable="event-place">
+              <text variable="event-place"/>
+            </if>
+            <else>
+              <text variable="publisher-place"/>
+            </else>
+          </choose>
+        </group>
+      </if>
+    </choose>
   </macro>
   <macro name="issued">
     <choose>
@@ -335,12 +350,21 @@
   <macro name="issued-year">
     <choose>
       <if variable="issued" match="any">
-        <date date-parts="year" form="text" variable="issued">
-          <date-part name="year"/>
-        </date>
+        <choose>
+          <if is-uncertain-date="issued">
+            <date date-parts="year" form="text" variable="issued" prefix="[" suffix="?]">
+              <date-part name="year"/>
+            </date>
+          </if>
+          <else>
+            <date date-parts="year" form="text" variable="issued">
+              <date-part name="year"/>
+            </date>
+          </else>
+        </choose>
       </if>
       <else>
-        <text value="[s.d.]"/>
+        <text value="s. d." font-style="italic" prefix="[" suffix="]"/>
       </else>
     </choose>
   </macro>
@@ -442,11 +466,22 @@
     </group>
   </macro>
   <macro name="issued-dmy">
-    <date variable="issued">
-      <date-part name="day" suffix=" "/>
-      <date-part name="month" form="short" text-case="lowercase" suffix=" "/>
-      <date-part name="year"/>
-    </date>
+    <choose>
+      <if is-uncertain-date="issued">
+        <date variable="issued" prefix="[" suffix="?]">
+          <date-part name="day" suffix=" "/>
+          <date-part name="month" form="short" text-case="lowercase" suffix=" "/>
+          <date-part name="year"/>
+        </date>
+      </if>
+      <else>
+        <date variable="issued">
+          <date-part name="day" suffix=" "/>
+          <date-part name="month" form="short" text-case="lowercase" suffix=" "/>
+          <date-part name="year"/>
+        </date>
+      </else>
+    </choose>
   </macro>
   <macro name="place+publisher+date">
     <choose>
@@ -466,24 +501,28 @@
             </group>
           </if>
           <else>
-            <text value="S. l." font-style="italic" prefix="[" suffix=","/>
-            <text value="s. d." font-style="italic" suffix="]"/>
+            <group delimiter=", ">
+              <text value="S. l." font-style="italic" prefix="[" suffix="]"/>
+              <text value="s. d." font-style="italic" prefix="[" suffix="]"/>
+            </group>
           </else>
         </choose>
       </if>
       <else>
         <choose>
-          <if match="any" variable="issued publisher publisher-place">
+          <if match="any" variable="issued publisher publisher-place authority">
             <group delimiter=", ">
               <text macro="publisher"/>
               <text macro="issued"/>
             </group>
           </if>
           <else>
-            <group>
-              <text value="S. l" prefix="[" suffix=": "/>
-              <text value="s. n." suffix=", "/>
-              <text value="s. d."/>
+            <group delimiter=", ">
+              <group>
+                <text value="S. l." font-style="italic" prefix="[" suffix=": "/>
+                <text value="s. n." font-style="italic" suffix="]"/>
+              </group>
+              <text value="s. d." font-style="italic" prefix="[" suffix="]"/>
             </group>
           </else>
         </choose>
@@ -544,10 +583,11 @@
   <macro name="page-locator">
     <text variable="page" prefix="p. "/>
   </macro>
-  <citation et-al-min="4" et-al-use-first="1" disambiguate-add-year-suffix="true" disambiguate-add-givenname="true" collapse="year">
+  <citation et-al-min="4" et-al-use-first="1" disambiguate-add-year-suffix="true" disambiguate-add-givenname="true">
     <sort>
       <key macro="author"/>
       <key macro="issued-year"/>
+      <key macro="title"/>
     </sort>
     <layout prefix="(" suffix=")" delimiter="; ">
       <group delimiter=", ">
@@ -561,6 +601,7 @@
     <sort>
       <key macro="author"/>
       <key variable="issued"/>
+      <key macro="title"/>
     </sort>
     <layout>
       <choose>
@@ -646,10 +687,10 @@
               <text macro="volume-issue"/>
               <text macro="issued"/>
             </group>
-            <text macro="physical-description" prefix=" "/>
+            <text macro="physical-description"/>
             <text macro="collection"/>
             <text variable="note"/>
-            <text macro="locators" suffix=". "/>
+            <text macro="locators"/>
             <text macro="identifier"/>
             <text macro="url"/>
           </group>
@@ -658,25 +699,42 @@
           <group delimiter=". " suffix=".">
             <text macro="author"/>
             <text macro="title"/>
-            <group delimiter=": ">
-              <choose>
-                <if match="all" variable="title author">
-                  <text term="in" text-case="capitalize-first" font-style="italic"/>
-                </if>
-              </choose>
-              <group delimiter=". ">
-                <text macro="container-contributors" text-case="uppercase"/>
-                <text macro="secondary-contributors"/>
-                <text macro="event"/>
-              </group>
-            </group>
-            <text macro="container-title" text-case="uppercase"/>
+            <choose>
+              <if variable="event">
+                <group delimiter=": ">
+                  <choose>
+                    <if match="all" variable="title author">
+                      <text term="in" text-case="capitalize-first" font-style="italic"/>
+                    </if>
+                  </choose>
+                  <group delimiter=". ">
+                    <text macro="container-contributors" text-case="uppercase"/>
+                    <text macro="secondary-contributors"/>
+                    <text macro="event"/>
+                  </group>
+                </group>
+                <text macro="container-title"/>
+              </if>
+              <else>
+                <group delimiter=": ">
+                  <choose>
+                    <if match="all" variable="title author">
+                      <text term="in" text-case="capitalize-first" font-style="italic"/>
+                    </if>
+                  </choose>
+                  <group delimiter=". ">
+                    <text macro="container-contributors"/>
+                    <text macro="container-title"/>
+                  </group>
+                </group>
+              </else>
+            </choose>
             <text macro="place+publisher+date"/>
             <text macro="physical-description"/>
             <text variable="note"/>
             <text macro="locators"/>
-            <text macro="identifier" prefix=" "/>
-            <text macro="url" prefix=" "/>
+            <text macro="identifier"/>
+            <text macro="url"/>
           </group>
         </else-if>
         <else-if type="patent" match="any">
@@ -701,30 +759,34 @@
         </else-if>
         <else-if type="map">
           <group delimiter=". " suffix=".">
-            <text macro="author" suffix=". "/>
-            <text macro="title" suffix=", "/>
-            <text macro="issued" suffix=". "/>
-            <text variable="note" suffix=". "/>
+            <text macro="author"/>
+            <group delimiter=", ">
+              <text macro="title"/>
+              <text macro="issued"/>
+            </group>
+            <text variable="note"/>
           </group>
         </else-if>
         <else-if type="bill">
           <group delimiter=". " suffix=".">
             <text macro="author"/>
-            <text variable="number" suffix=". "/>
-            <text macro="title" suffix=". "/>
+            <text variable="number"/>
+            <text macro="title"/>
             <text variable="references" font-weight="bold"/>
             <text variable="note"/>
-            <text macro="locators" suffix=". "/>
+            <text macro="locators"/>
           </group>
         </else-if>
         <else-if type="manuscript">
           <group delimiter=". " suffix=".">
-            <text macro="author" suffix=". "/>
-            <text macro="title" suffix=". "/>
-            <text macro="edition" suffix=". "/>
-            <text macro="place" suffix=", "/>
-            <text macro="issued" suffix=". "/>
-            <text macro="archive" suffix=". "/>
+            <text macro="author"/>
+            <text macro="title"/>
+            <text macro="edition"/>
+            <group delimiter=", ">
+              <text macro="place"/>
+              <text macro="issued"/>
+            </group>
+            <text macro="archive"/>
           </group>
         </else-if>
         <else-if type="webpage">
@@ -733,7 +795,7 @@
             <text macro="title"/>
             <text macro="container-title"/>
             <text macro="publisher+issued"/>
-            <text macro="genre" suffix=". "/>
+            <text macro="genre"/>
             <text macro="identifier"/>
             <text macro="url"/>
           </group>
