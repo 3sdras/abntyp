@@ -85,15 +85,15 @@
 #let section-spacing = v(1.5em)
 
 /// Bloco para natureza do trabalho (folha de rosto)
-/// Recuo de 8 cm da margem esquerda, espaçamento simples
+/// Recuo de 8 cm da margem esquerda, espaçamento simples, corpo 12pt (NBR 14724:2024 5.1, 5.2)
 #let nature-block(body) = {
   pad(left: 8cm)[
     #set par(
       leading: abnt-leading(1),
+      spacing: abnt-leading(1),
       first-line-indent: 0pt,
       justify: true,
     )
-    #set text(size: 10pt)
     #body
   ]
 }

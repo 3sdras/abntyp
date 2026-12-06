@@ -181,8 +181,27 @@
     pagebreak()
   }
 
-  // Legenda (identificação) sempre acima de ilustrações e tabelas (NBR 14724)
-  set figure.caption(position: top, separator: [ – ])
+  // Legenda (identificação) sempre acima de ilustrações e tabelas, com travessão
+  // e em espaço simples (NBR 14724:2024 5.2, 5.8).
+  // Nas ilustrações, título, fonte e notas acompanham as margens da ilustração (5.8).
+  set figure.caption(position: top, separator: [ — ])
+  show figure.caption: set par(
+    leading: abnt-leading(1),
+    spacing: abnt-leading(1),
+    first-line-indent: 0pt,
+  )
+  show figure: it => {
+    if it.kind == "parte" or it.kind == table {
+      it
+    } else {
+      layout(avail => {
+        let medido = measure(width: avail.width, it.body).width
+        let largura = if medido > 0pt { calc.min(avail.width, medido) } else { avail.width }
+        show figure.caption: cap => block(width: largura, align(left, cap))
+        it
+      })
+    }
+  }
 
   // Tabela maior que a página continua na seguinte (IBGE 8.3); o figure não quebra por padrão
   show figure.where(kind: table): set block(breakable: true)
@@ -194,17 +213,26 @@
   show outline: set par(first-line-indent: 0pt)
   show terms: set par(first-line-indent: 0pt)
 
-  // Notas de rodapé com filete de 5cm
+  // Notas de rodapé com filete de 5cm, fonte menor uniforme (10pt), espaço simples
+  // e sem espaço extra entre notas (NBR 14724:2024 5.1, 5.2, 5.2.1; NBR 10520 cap. 8).
+  // Em 10pt com top-edge 0.7em (7pt) e bottom-edge 0pt, gap: 4.5pt produz passo
+  // baseline-to-baseline de 11.5pt entre notas consecutivas (= espaço simples exato).
   set footnote.entry(
     separator: line(length: 5cm, stroke: 0.5pt),
+    gap: 4.5pt,
   )
   // Da 2ª linha em diante a nota fica sob a primeira letra, destacando o expoente
-  // (14724 5.2.1; 10520 cap. 8)
   show footnote.entry: it => context {
+    set text(size: 10pt, top-edge: abnt-top-edge, bottom-edge: abnt-bottom-edge)
+    set par(
+      leading: abnt-leading(1),
+      spacing: abnt-leading(1),
+      first-line-indent: 0pt,
+    )
     let numero = numbering(it.note.numbering, ..counter(footnote).at(it.note.location()))
     grid(
       columns: (auto, 1fr),
-      column-gutter: 0.05em,
+      column-gutter: 0.1em,
       link(it.note.location(), super(numero)),
       it.note.body,
     )

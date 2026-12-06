@@ -54,10 +54,10 @@
   body
 }
 
-// Legenda das listas (ilustrações, tabelas, quadros): "Figura 1 – Título ..... página"
-// (NBR 14724 5.8: número de ordem, travessão e título).
+// Legenda das listas (ilustrações, tabelas, quadros): "Figura 1 — Título ..... página"
+// (NBR 14724:2024 4.2.1.9, 4.2.1.10, 5.8: número de ordem, travessão e título).
 #let _abnt-lista-rules(body) = {
-  show outline.entry: it => it.indented([#it.prefix() –], it.inner())
+  show outline.entry: it => it.indented([#it.prefix() —], it.inner())
   body
 }
 
@@ -209,9 +209,15 @@
 
   set par(first-line-indent: 0pt)
 
-  for (sigla, significado) in itens.pairs().sorted(key: p => sort-key(p.at(0), ignore-articles: false)) {
-    [#sigla #h(1em) #significado \ ]
-  }
+  grid(
+    columns: (auto, 1fr),
+    column-gutter: 1.5em,
+    row-gutter: 0.6em,
+    ..itens.pairs()
+      .sorted(key: p => sort-key(p.at(0), ignore-articles: false))
+      .map(((sigla, significado)) => (sigla, significado))
+      .flatten(),
+  )
 
   pagebreak()
 }
@@ -231,9 +237,14 @@
 
   set par(first-line-indent: 0pt)
 
-  for (simbolo, significado) in itens {
-    [#simbolo #h(1em) #significado \ ]
-  }
+  grid(
+    columns: (auto, 1fr),
+    column-gutter: 1.5em,
+    row-gutter: 0.6em,
+    ..itens.pairs()
+      .map(((simbolo, significado)) => (simbolo, significado))
+      .flatten(),
+  )
 
   pagebreak()
 }

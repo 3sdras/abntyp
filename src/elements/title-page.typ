@@ -214,6 +214,63 @@
   pagebreak()
 }
 
+/// Errata (NBR 14724:2024 4.2.1.2, elemento opcional).
+/// Inserida logo após a folha de rosto; constituída pela referência do trabalho
+/// e pelo texto/tabela da errata.
+/// - referencia: referência bibliográfica do trabalho (texto/conteúdo)
+/// - itens: lista de correções; cada item é um dicionário
+///   `(folha: "16", linha: "10", onde-se-le: "auto-clavado", leia-se: "autoclavado")`
+/// - body: conteúdo livre alternativo ou complementar à tabela
+#let errata(referencia: none, itens: (), body: none) = {
+  abre-anverso()
+  set page(numbering: none)
+
+  align(center)[
+    #text(weight: "bold", size: 12pt, "ERRATA")
+  ]
+
+  v(1.5em)
+
+  if referencia != none {
+    set par(
+      leading: abnt-leading(1),
+      spacing: abnt-leading(1),
+      first-line-indent: 0pt,
+      justify: false,
+    )
+    referencia
+    v(1.5em)
+  }
+
+  if itens.len() > 0 {
+    align(center)[
+      #set par(leading: abnt-leading(1), spacing: abnt-leading(1), first-line-indent: 0pt)
+      #table(
+        columns: 4,
+        stroke: none,
+        align: (center, center, left, left),
+        table.hline(stroke: 0.75pt),
+        [*Folha*], [*Linha*], [*Onde se lê*], [*Leia-se*],
+        table.hline(stroke: 0.5pt),
+        ..itens.map(i => (
+          [#i.at("folha", default: "")],
+          [#i.at("linha", default: "")],
+          [#i.at("onde-se-le", default: "")],
+          [#i.at("leia-se", default: "")],
+        )).flatten(),
+        table.hline(stroke: 0.75pt),
+      )
+    ]
+  }
+
+  if body != none {
+    v(1em)
+    body
+  }
+
+  pagebreak()
+}
+
 // Aliases curtos
 #let rosto = folha-rosto
 #let ficha = ficha-catalografica

@@ -69,8 +69,9 @@
   // Nota: metadados do PDF (title, author) são definidos por dados().
   // Se o usuário não usar dados(), o PDF ficará sem metadados.
 
-  // Frente-verso: os elementos pré-textuais consultam este estado (abre-anverso)
+  // Frente-verso e paginação automática: elementos consultam estes estados
   abnt-frente-verso.update(frente-verso)
+  abnt-paginacao-auto.update(paginacao != "nenhuma")
 
   // Conteúdo
   body
@@ -95,14 +96,20 @@
 /// Marca início da parte textual (numeração arábica visível).
 /// NÃO reinicia o contador — a numeração continua da contagem
 /// iniciada na folha de rosto, conforme NBR 14724:2024.
-#let textual() = {
-  set page(numbering: "1", number-align: top + right)
+/// Quando `normas-abnt(paginacao: "auto" | "todas")` já está ativo,
+/// evita duplicar a numeração do cabeçalho automático.
+#let textual() = context {
+  if not abnt-paginacao-auto.get() {
+    set page(numbering: "1", number-align: top + right)
+  }
 }
 
 /// Marca início da parte pós-textual (referências, apêndices, anexos).
 /// A numeração arábica continua sem interrupção, conforme NBR 14724:2024.
-#let postextual() = {
-  set page(numbering: "1", number-align: top + right)
+#let postextual() = context {
+  if not abnt-paginacao-auto.get() {
+    set page(numbering: "1", number-align: top + right)
+  }
 }
 
 /// Página de dedicatória

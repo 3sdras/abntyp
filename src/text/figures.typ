@@ -1,5 +1,7 @@
 // Figuras, quadros, tabelas e ilustrações conforme NBR 14724:2024 e IBGE
 
+#import "../core/spacing.typ": abnt-leading, abnt-top-edge, abnt-bottom-edge
+
 /// Configuração de figuras conforme ABNT
 /// - Legenda na parte superior: tipo, número, traço, título
 /// - Fonte na parte inferior
@@ -77,20 +79,37 @@
   // Fonte e nota ficam DENTRO do figure: o container devolve um único
   // `figure`, e assim `<label>` logo após o `#container(...)` e `@label`
   // funcionam (um label em uma sequência não é referenciável).
-  // A legenda fica no topo (NBR 14724), com fonte e nota abaixo do elemento.
+  // A legenda fica no topo (NBR 14724:2024 5.8), com fonte e nota abaixo do elemento,
+  // em espaço simples (5.2) e acompanhando as margens da ilustração (5.8).
+  let rodape-bloco(largura) = {
+    if origem != none {
+      block(width: largura, above: 0.6em, below: 0pt, align(left)[
+        #set text(size: 10pt, top-edge: abnt-top-edge, bottom-edge: abnt-bottom-edge)
+        #set par(leading: abnt-leading(1), spacing: abnt-leading(1), first-line-indent: 0pt)
+        Fonte: #origem
+      ])
+    }
+    if nota != none {
+      block(width: largura, above: 0.4em, below: 0pt, align(left)[
+        #set text(size: 10pt, top-edge: abnt-top-edge, bottom-edge: abnt-bottom-edge)
+        #set par(leading: abnt-leading(1), spacing: abnt-leading(1), first-line-indent: 0pt)
+        Nota: #nota
+      ])
+    }
+  }
+
   figure(
-    {
+    if resolved-kind == table {
+      // Tabelas podem quebrar entre páginas (IBGE 8.3): evitar `layout` que bloqueia quebra.
       body
-      if origem != none {
-        align(left)[
-          #text(size: 10pt)[Fonte: #origem]
-        ]
-      }
-      if nota != none {
-        align(left)[
-          #text(size: 10pt)[Nota: #nota]
-        ]
-      }
+      rodape-bloco(100%)
+    } else {
+      layout(avail => {
+        let medido = measure(width: avail.width, body).width
+        let largura = if medido > 0pt { calc.min(avail.width, medido) } else { avail.width }
+        body
+        rodape-bloco(largura)
+      })
     },
     caption: if legenda != none { figure.caption(position: top, legenda) },
     kind: resolved-kind,
@@ -180,13 +199,17 @@
 /// Fonte da figura (para usar avulso abaixo de um elemento)
 #let fonte(conteudo) = {
   align(left)[
-    #text(size: 10pt)[Fonte: #conteudo]
+    #set text(size: 10pt, top-edge: abnt-top-edge, bottom-edge: abnt-bottom-edge)
+    #set par(leading: abnt-leading(1), spacing: abnt-leading(1), first-line-indent: 0pt)
+    Fonte: #conteudo
   ]
 }
 
 /// Nota da figura (para usar avulso abaixo de um elemento)
 #let nota-figura(conteudo) = {
   align(left)[
-    #text(size: 10pt)[Nota: #conteudo]
+    #set text(size: 10pt, top-edge: abnt-top-edge, bottom-edge: abnt-bottom-edge)
+    #set par(leading: abnt-leading(1), spacing: abnt-leading(1), first-line-indent: 0pt)
+    Nota: #conteudo
   ]
 }

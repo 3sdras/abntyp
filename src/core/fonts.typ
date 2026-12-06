@@ -59,7 +59,7 @@
 #let abnt-footnote-setup(body) = {
   set footnote.entry(
     separator: line(length: 5cm, stroke: 0.5pt),
-    gap: 0.5em,
+    gap: 0pt,
   )
   body
 }

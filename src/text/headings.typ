@@ -3,68 +3,51 @@
 #import "../core/lists.typ": numeracao-enum
 #import "../core/sorting.typ": sort-key
 
-/// Aplica formatação de headings ABNT
+/// Aplica formatação de headings ABNT (NBR 6024:2012 e NBR 14724:2024 5.2.2, 5.2.3)
 #let with-abnt-headings(body) = {
+  let _titulo(it, caixa-alta: false) = {
+    let corpo = if caixa-alta { upper(it.body) } else { it.body }
+    if it.numbering != none {
+      context {
+        let indicativo = counter(heading).display()
+        let largura = measure(indicativo + h(0.5em)).width
+        par(hanging-indent: largura)[#indicativo#h(0.5em)#corpo]
+      }
+    } else { corpo }
+  }
+
   set heading(numbering: "1.1")
+  show heading: set par(first-line-indent: 0pt)
 
   show heading.where(level: 1): it => {
     pagebreak(weak: true)
-    v(1.5em)
-    text(weight: "bold", size: 12pt)[
-      #if it.numbering != none {
-        counter(heading).display()
-        h(0.5em)
-      }
-      #upper(it.body)
-    ]
+    v(1.5em, weak: true)
+    let t = text(weight: "bold", size: 12pt, _titulo(it, caixa-alta: true))
+    if it.numbering == none { align(center, t) } else { t }
     v(1.5em)
   }
 
   show heading.where(level: 2): it => {
     v(1.5em)
-    text(weight: "regular", size: 12pt)[
-      #if it.numbering != none {
-        counter(heading).display()
-        h(0.5em)
-      }
-      #upper(it.body)
-    ]
+    text(weight: "regular", size: 12pt, _titulo(it, caixa-alta: true))
     v(1.5em)
   }
 
   show heading.where(level: 3): it => {
     v(1.5em)
-    text(weight: "bold", size: 12pt)[
-      #if it.numbering != none {
-        counter(heading).display()
-        h(0.5em)
-      }
-      #it.body
-    ]
+    text(weight: "bold", size: 12pt, _titulo(it, caixa-alta: false))
     v(1.5em)
   }
 
   show heading.where(level: 4): it => {
     v(1.5em)
-    text(weight: "regular", size: 12pt)[
-      #if it.numbering != none {
-        counter(heading).display()
-        h(0.5em)
-      }
-      #it.body
-    ]
+    text(weight: "regular", size: 12pt, _titulo(it, caixa-alta: false))
     v(1.5em)
   }
 
   show heading.where(level: 5): it => {
     v(1.5em)
-    text(weight: "regular", style: "italic", size: 12pt)[
-      #if it.numbering != none {
-        counter(heading).display()
-        h(0.5em)
-      }
-      #it.body
-    ]
+    text(weight: "regular", style: "italic", size: 12pt, _titulo(it, caixa-alta: false))
     v(1.5em)
   }
 
@@ -98,7 +81,7 @@
 /// e os templates (regra `show ref` em `with-abnt-setup`).
 /// Exemplo: #apendice("A", "Questionário aplicado") <apendice-a>
 #let apendice(letra, titulo) = {
-  heading(level: 1, numbering: none, supplement: "Apêndice " + upper(letra))[APÊNDICE #upper(letra) -- #upper(titulo)]
+  heading(level: 1, numbering: none, supplement: "Apêndice " + upper(letra))[APÊNDICE #upper(letra) --- #upper(titulo)]
 }
 
 /// Anexo ABNT — material NÃO elaborado pelo autor.
@@ -107,7 +90,7 @@
 /// e os templates (regra `show ref` em `with-abnt-setup`).
 /// Exemplo: #anexo("A", "Norma NBR 14724") <anexo-a>
 #let anexo(letra, titulo) = {
-  heading(level: 1, numbering: none, supplement: "Anexo " + upper(letra))[ANEXO #upper(letra) -- #upper(titulo)]
+  heading(level: 1, numbering: none, supplement: "Anexo " + upper(letra))[ANEXO #upper(letra) --- #upper(titulo)]
 }
 
 /// Glossário ABNT — lista de termos técnicos em ordem alfabética (pós-textual).
