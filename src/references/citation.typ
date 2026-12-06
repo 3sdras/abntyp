@@ -21,6 +21,11 @@
 // ============================================================================
 
 #import "../core/spacing.typ": abnt-leading, abnt-top-edge, abnt-bottom-edge
+#import "../core/sorting.typ": sort-key
+
+// Registra a chave no estilo principal (abnt.csl) sem ocupar espaço nem altura,
+// mantendo a desambiguação sincronizada com os CSL auxiliares (NBR 10520 6.1.5–6.1.6).
+#let _abnt-cite-fantasma(chave) = box(width: 0pt, height: 0pt, clip: true, hide(cite(chave)))
 
 // Este modulo fornece funcoes auxiliares para o sistema AUTOR-DATA
 // Para referências completas, usar arquivo .bib com estilo CSL ABNT
@@ -112,17 +117,37 @@
 }
 
 /// Citação com autor na sentença — "Segundo Silva (2023, p. 45)..."
-/// Página/volume são opcionais (NBR 10520:2023: "Autor (ano, p. X)")
-/// `autor` aceita `<chave>` de entrada `.bib` (ver `citar`); nesse caso
-/// equivale a `pag(<chave>)`.
-#let citar-autor(autor: none, ano: none, pagina: none, volume: none, ..args) = {
+/// Página/volume/localização/grifo/tradução são opcionais (NBR 10520:2023 6.1.4, 5.2 Ex. 3).
+/// `autor` aceita `<chave>` de entrada `.bib` (usa `abnt-frase.csl`: resolve 2–3 autores
+/// com "e", obra sem autoria pelo título e desambiguação em ordem direta "O. Barbosa").
+#let citar-autor(
+  autor: none,
+  ano: none,
+  pagina: none,
+  volume: none,
+  localizacao: none,
+  grifo: none,
+  traducao: none,
+  ..args,
+) = {
   let pos = args.pos()
   if autor == none and pos.len() >= 1 { autor = pos.at(0) }
   if ano == none and pos.len() >= 2 { ano = pos.at(1) }
   if type(autor) == label {
-    _abnt-autores-na-frase(cite(autor, form: "prose", supplement: _abnt-cite-supplement(volume: volume, pagina: pagina)))
+    _abnt-cite-fantasma(autor)
+    cite(
+      autor,
+      style: "abnt-frase.csl",
+      supplement: _abnt-cite-supplement(
+        volume: volume,
+        pagina: pagina,
+        localizacao: localizacao,
+        grifo: grifo,
+        traducao: traducao,
+      ),
+    )
   } else {
-    [#autor (#ano#_abnt-localizacao(volume: volume, pagina: pagina))]
+    [#autor (#ano#_abnt-localizacao(volume: volume, pagina: pagina, localizacao: localizacao)#_abnt-expressao(grifo: grifo, traducao: traducao))]
   }
 }
 
@@ -140,20 +165,25 @@
   }
 }
 
-/// Citação de citação (apud) — fonte original apud fonte consultada
+/// Citação de citação (apud) — fonte original apud fonte consultada (NBR 10520:2023, 7.3)
 /// Na lista de referências, inclui-se SOMENTE a fonte consultada.
 /// - pagina-original: página na fonte original (opcional)
+/// - localizacao-original: localização na fonte original não paginada (opcional)
 /// - pagina: página na fonte consultada (opcional)
-/// `autor-secundario` (a fonte CONSULTADA) aceita `<chave>` de entrada
-/// `.bib` — nesse caso `ano-secundario` é ignorado e a citação entra
-/// automaticamente na bibliografia, com link clicável (equivale a `apud`).
+/// - localizacao: localização na fonte consultada não paginada (opcional)
+/// - frase: se `true`, formata com o autor original na sentença:
+///   `Freire (1994, p. 13 apud Streck; Redin; Zitkoski, 2017, p. 25)`
+/// `autor-secundario` (a fonte CONSULTADA) aceita `<chave>` de entrada `.bib`.
 #let citar-apud(
   autor-original: none,
   ano-original: none,
   autor-secundario: none,
   ano-secundario: none,
   pagina-original: none,
+  localizacao-original: none,
   pagina: none,
+  localizacao: none,
+  frase: false,
   ..args,
 ) = {
   let pos = args.pos()
@@ -161,10 +191,21 @@
   if ano-original == none and pos.len() >= 2 { ano-original = pos.at(1) }
   if autor-secundario == none and pos.len() >= 3 { autor-secundario = pos.at(2) }
   if ano-secundario == none and pos.len() >= 4 { ano-secundario = pos.at(3) }
-  if type(autor-secundario) == label {
-    [(#autor-original, #ano-original#if pagina-original != none [, p. #pagina-original] apud #cite(autor-secundario, form: "author"), #cite(autor-secundario, form: "year")#if pagina != none [, p. #pagina])]
+  let orig-loc = _abnt-localizacao(pagina: pagina-original, localizacao: localizacao-original)
+  let sec = if type(autor-secundario) == label {
+    _abnt-cite-fantasma(autor-secundario)
+    cite(
+      autor-secundario,
+      style: "abnt-sem-par.csl",
+      supplement: _abnt-cite-supplement(pagina: pagina, localizacao: localizacao),
+    )
   } else {
-    [(#autor-original, #ano-original#if pagina-original != none [, p. #pagina-original] apud #autor-secundario, #ano-secundario#if pagina != none [, p. #pagina])]
+    [#autor-secundario, #ano-secundario#_abnt-localizacao(pagina: pagina, localizacao: localizacao)]
+  }
+  if frase {
+    [#autor-original (#ano-original#orig-loc #emph[apud] #sec)]
+  } else {
+    [(#autor-original, #ano-original#orig-loc #emph[apud] #sec)]
   }
 }
 
@@ -183,8 +224,12 @@
 /// A ordenação compara o texto: nomes que começam por letra acentuada vão para
 /// depois do Z (limite do Typst).
 #let citar-varios(obras) = {
-  let chave(x) = if type(x) == str { lower(x) } else if type(x) == content and x.has("text") { lower(x.text) } else { repr(x) }
-  let ord = obras.sorted(key: o => (chave(o.at(0)), chave(o.at(1))))
+  let chave-autor(x) = {
+    let s = if type(x) == str { x } else if type(x) == content and x.has("text") { x.text } else { repr(x) }
+    sort-key(s, ignore-articles: false)
+  }
+  let chave-ano(x) = str(x)
+  let ord = obras.sorted(key: o => (chave-autor(o.at(0)), chave-ano(o.at(1))))
   let grupos = ()
   for o in ord {
     let n = grupos.len()
@@ -206,7 +251,7 @@
 
 /// Citação com mais de 3 autores (et al.) — (Silva et al., 2023)
 #let citar-etal(primeiro-autor, ano, pagina: none) = {
-  [(#primeiro-autor et al., #ano#if pagina != none [, p. #pagina])]
+  [(#primeiro-autor #emph[et al.], #ano#if pagina != none [, p. #pagina])]
 }
 
 /// Citação de entidade coletiva — (Brasil, 2023) / (IBGE, 2011, p. 3)
@@ -264,28 +309,93 @@
 ///   `@chave` nativos NÃO fazem essa troca; use `pag(<chave>)`.
 ///   #pag(<lima2024>, autor: "Lima e Serrano")      -> Lima e Serrano (2024)
 ///   #pag(<lima2024>, 45, autor: "Lima e Serrano")  -> Lima e Serrano (2024, p. 45)
-#let pag(chave, autor: none, ..args) = {
+#let pag(
+  chave,
+  autor: none,
+  volume: none,
+  localizacao: none,
+  grifo: none,
+  traducao: none,
+  ..args,
+) = {
   let pagina = if args.pos().len() >= 1 { args.pos().at(0) } else { none }
+  let sup = _abnt-cite-supplement(
+    volume: volume,
+    pagina: pagina,
+    localizacao: localizacao,
+    grifo: grifo,
+    traducao: traducao,
+  )
   if autor != none {
-    [#autor (#cite(chave, form: "year")#if pagina != none [, p. #pagina])]
+    _abnt-cite-fantasma(chave)
+    [#autor (#cite(chave, style: "abnt-ano.csl", supplement: sup))]
   } else {
-    _abnt-autores-na-frase(cite(chave, form: "prose", supplement: if pagina != none [p. #pagina]))
+    _abnt-cite-fantasma(chave)
+    cite(chave, style: "abnt-frase.csl", supplement: sup)
   }
 }
 
-/// Citação de citação (apud) integrada ao .bib.
+/// Várias obras da mesma autoria em anos diferentes (NBR 10520:2023, 6.1.7):
+/// datas em ordem cronológica separadas por vírgula (contorna o bug do hayagriva
+/// onde `@a@b@c` separa anos com ponto e vírgula).
+///   #citar-anos(<dreyfuss1989>, <dreyfuss1991>, <dreyfuss1995>)
+///     -> (Dreyfuss, 1989, 1991, 1995)
+///   #citar-anos(<cruz1998>, <cruz1999>, <cruz2000>, frase: true)
+///     -> Cruz, Correa e Costa (1998, 1999, 2000)
+#let citar-anos(frase: false, ..chaves) = {
+  let lista = chaves.pos()
+  assert(lista.len() >= 1, message: "citar-anos(): informe ao menos uma <chave>")
+  for k in lista { _abnt-cite-fantasma(k) }
+  let primeira = lista.first()
+  let restantes = lista.slice(1)
+  if frase {
+    if restantes.len() == 0 {
+      cite(primeira, style: "abnt-frase.csl")
+    } else {
+      let extras = restantes.map(k => cite(k, style: "abnt-ano.csl")).join([, ])
+      show ")": [, #extras)]
+      cite(primeira, style: "abnt-frase.csl")
+    }
+  } else {
+    let corpo = (
+      cite(primeira, style: "abnt-sem-par.csl"),
+      ..restantes.map(k => cite(k, style: "abnt-ano.csl")),
+    ).join([, ])
+    [(#corpo)]
+  }
+}
+
+/// Citação de citação (apud) integrada ao .bib (NBR 10520:2023, 7.3).
 /// A fonte CONSULTADA é uma chave `.bib` (entra na lista de referências e
 /// fornece autor/ano automaticamente); a fonte ORIGINAL, não acessada, é
-/// informada como texto, pois NÃO entra na lista (NBR 10520:2023, 7.3).
+/// informada como texto, pois NÃO entra na lista.
 ///   #apud("Freire", 1994, <oliveira2021>, 25)
 ///     ->  (Freire, 1994 apud Oliveira; Costa, 2021, p. 25)
-/// - autor-original, ano-original: dados da fonte não acessada (texto)
-/// - chave-consultada: label `<chave>` da obra efetivamente consultada
-/// - pagina (posicional, opcional): página na fonte consultada
-/// - pagina-original (nomeado, opcional): página na fonte original
-#let apud(autor-original, ano-original, chave-consultada, pagina-original: none, ..args) = {
+///   #apud("Freire", 1994, <oliveira2021>, 25, pagina-original: 13, frase: true)
+///     ->  Freire (1994, p. 13 apud Oliveira; Costa, 2021, p. 25)
+#let apud(
+  autor-original,
+  ano-original,
+  chave-consultada,
+  pagina-original: none,
+  localizacao-original: none,
+  localizacao: none,
+  frase: false,
+  ..args,
+) = {
   let pagina = if args.pos().len() >= 1 { args.pos().at(0) } else { none }
-  [(#autor-original, #ano-original#if pagina-original != none [, p. #pagina-original] apud #cite(chave-consultada, form: "author"), #cite(chave-consultada, form: "year")#if pagina != none [, p. #pagina])]
+  let orig-loc = _abnt-localizacao(pagina: pagina-original, localizacao: localizacao-original)
+  _abnt-cite-fantasma(chave-consultada)
+  let sec = cite(
+    chave-consultada,
+    style: "abnt-sem-par.csl",
+    supplement: _abnt-cite-supplement(pagina: pagina, localizacao: localizacao),
+  )
+  if frase {
+    [#autor-original (#ano-original#orig-loc #emph[apud] #sec)]
+  } else {
+    [(#autor-original, #ano-original#orig-loc #emph[apud] #sec)]
+  }
 }
 
 // ============================================================================
@@ -322,9 +432,10 @@
   if not termina-em-ponto [.]
 }
 
-// ", p. X" / ", cap. V": localizador opcional da nota abreviada
-#let _abnt-nota-onde(pagina, localizacao) = {
+// ", v. X, p. Y" / ", cap. V": localizador opcional da nota abreviada
+#let _abnt-nota-onde(volume, pagina, localizacao) = {
   let r = ()
+  if volume != none { r.push([v. #volume]) }
   if pagina != none { r.push([p. #pagina]) }
   if localizacao != none { r.push([#localizacao]) }
   r
@@ -333,55 +444,56 @@
 /// Idem (NBR 10520:2023, 8.1.2.2 a): mesma autoria, documento diferente.
 /// Só vale na mesma página da citação a que se refere (o pacote não verifica).
 ///   #citar-id(2006, pagina: 12)  ->  Id., 2006, p. 12.
-#let citar-id(ano, pagina: none, localizacao: none) = {
-  _abnt-nota-abrev(([Id.], [#ano], .._abnt-nota-onde(pagina, localizacao)))
+#let citar-id(ano, volume: none, pagina: none, localizacao: none) = {
+  _abnt-nota-abrev((emph[Id.], [#ano], .._abnt-nota-onde(volume, pagina, localizacao)))
 }
 
 /// Ibidem (8.1.2.2 b): mesma autoria e mesmo documento da nota imediatamente anterior.
 /// Só vale na mesma página da citação a que se refere (o pacote não verifica).
 ///   #citar-ibid(pagina: 52)  ->  Ibid., p. 52.
-#let citar-ibid(pagina: none, localizacao: none) = {
-  let onde = _abnt-nota-onde(pagina, localizacao)
-  _abnt-nota-abrev(([Ibid.], ..onde), termina-em-ponto: onde.len() == 0)
+#let citar-ibid(volume: none, pagina: none, localizacao: none) = {
+  let onde = _abnt-nota-onde(volume, pagina, localizacao)
+  _abnt-nota-abrev((emph[Ibid.], ..onde), termina-em-ponto: onde.len() == 0)
 }
 
 /// Opus citatum, opere citato (8.1.2.2 c): mesma obra, citações não subsequentes.
 /// Só vale na mesma página da citação a que se refere e não pode ser usada se
 /// houver duas obras do mesmo autor na página (o pacote não verifica).
 ///   #citar-opcit("Minayo", pagina: 23)  ->  MINAYO, op. cit., p. 23.
-#let citar-opcit(autor, pagina: none, localizacao: none) = {
-  let onde = _abnt-nota-onde(pagina, localizacao)
-  _abnt-nota-abrev((upper(autor), [op. cit.], ..onde), termina-em-ponto: onde.len() == 0)
+#let citar-opcit(autor, volume: none, pagina: none, localizacao: none) = {
+  let onde = _abnt-nota-onde(volume, pagina, localizacao)
+  _abnt-nota-abrev((upper(autor), emph[op. cit.], ..onde), termina-em-ponto: onde.len() == 0)
 }
 
 /// Loco citato (8.1.2.2 e): mesma fonte e mesma localização já citadas.
 ///   #citar-loccit("Shakespeare")  ->  SHAKESPEARE, loc. cit.
 #let citar-loccit(autor) = {
-  _abnt-nota-abrev((upper(autor), [loc. cit.]), termina-em-ponto: true)
+  _abnt-nota-abrev((upper(autor), emph[loc. cit.]), termina-em-ponto: true)
 }
 
 /// Passim (8.1.2.2 d): informação em diversos trechos da fonte.
 ///   #citar-passim("Bechara", 2009)  ->  BECHARA, 2009, passim.
 #let citar-passim(autor, ano) = {
-  _abnt-nota-abrev((upper(autor), [#ano], [passim]))
+  _abnt-nota-abrev((upper(autor), [#ano], emph[passim]))
 }
 
 /// Conferre (8.1.2.2 f): sugestão de consulta, para comparar ou confrontar.
 ///   #citar-cf("Bechara", 2009, pagina: 337)  ->  Cf. BECHARA, 2009, p. 337.
-#let citar-cf(autor, ano, pagina: none, localizacao: none) = {
-  _abnt-nota-abrev((upper(autor), [#ano], .._abnt-nota-onde(pagina, localizacao)), prefixo: [Cf. ])
+#let citar-cf(autor, ano, volume: none, pagina: none, localizacao: none) = {
+  _abnt-nota-abrev((upper(autor), [#ano], .._abnt-nota-onde(volume, pagina, localizacao)), prefixo: [#emph[Cf.] ])
 }
 
 /// Sequentia (8.1.2.2 g): a página citada e as seguintes.
 ///   #citar-etseq("Faria", 1994, 17)  ->  FARIA, 1994, p. 17 et seq.
-#let citar-etseq(autor, ano, pagina) = {
-  _abnt-nota-abrev((upper(autor), [#ano], [p. #pagina et seq.]), termina-em-ponto: true)
+#let citar-etseq(autor, ano, pagina, volume: none) = {
+  let v = if volume != none { ([v. #volume],) } else { () }
+  _abnt-nota-abrev((upper(autor), [#ano], ..v, [p. #pagina #emph[et seq.]]), termina-em-ponto: true)
 }
 
 /// Remissão à nota anterior (8.1.2.1): chamada, "ref." e número da nota.
 ///   #citar-ref("Faria", 8, pagina: 15)  ->  FARIA, ref. 8, p. 15.
-#let citar-ref(autor, nota, pagina: none, localizacao: none) = {
-  _abnt-nota-abrev((upper(autor), [ref. #nota], .._abnt-nota-onde(pagina, localizacao)))
+#let citar-ref(autor, nota, volume: none, pagina: none, localizacao: none) = {
+  _abnt-nota-abrev((upper(autor), [ref. #nota], .._abnt-nota-onde(volume, pagina, localizacao)))
 }
 
 /// Título da seção de referências

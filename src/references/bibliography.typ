@@ -85,6 +85,25 @@
     arquivo
   }
 
+  // No Typst 0.14+, sincroniza o conjunto de obras citadas entre o estilo principal
+  // e os CSL auxiliares (abnt-frase/sem-par/ano) para que a desambiguação por
+  // iniciais (6.1.5) e letras (6.1.6) funcione mesmo ao misturar `@chave` e `#pag()`.
+  // Renderizado em `place` com `box(0pt, 0pt)` para não ocupar espaço nem afetar quebras.
+  if sys.version >= version(0, 14, 0) {
+    context {
+      let chaves = query(cite).map(c => c.key).dedup()
+      if chaves.len() > 0 {
+        place(hide(box(width: 0pt, height: 0pt, clip: true)[
+          #for k in chaves {
+            cite(k, style: "abnt-frase.csl")
+            cite(k, style: "abnt-sem-par.csl")
+            cite(k, style: "abnt-ano.csl")
+          }
+        ]))
+      }
+    }
+  }
+
   // O CSL ABNT (abnt.csl) é resolvido em relação a este arquivo do pacote
   bibliography(fonte, style: "abnt.csl", title: none, full: completa)
 }

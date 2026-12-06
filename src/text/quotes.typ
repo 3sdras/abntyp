@@ -1,7 +1,19 @@
 // Citações conforme NBR 10520:2023
 
 #import "../references/citation.typ": _abnt-cite-supplement
-#import "../core/spacing.typ": abnt-leading
+#import "../core/spacing.typ": abnt-leading, abnt-top-edge, abnt-bottom-edge
+
+// Remove espaços das pontas em blocos multilinha ([ \n texto \n ]) para evitar “ texto ”
+#let _trim-body(body) = {
+  if type(body) == content and body.has("children") {
+    let filhos = body.children
+    while filhos.len() > 0 and filhos.first() == [ ] { filhos = filhos.slice(1) }
+    while filhos.len() > 0 and filhos.last() == [ ] { filhos = filhos.slice(0, -1) }
+    filhos.join()
+  } else {
+    body
+  }
+}
 
 /// Citação direta curta (até 3 linhas)
 /// Incorporada ao parágrafo, entre aspas duplas
@@ -31,7 +43,7 @@
   if autor == none and rest.len() >= 1 { autor = rest.at(0) }
   if ano == none and rest.len() >= 2 { ano = rest.at(1) }
   if pagina == none and rest.len() >= 3 { pagina = rest.at(2) }
-  [\u{201C}#body\u{201D}]
+  [\u{201C}#_trim-body(body)\u{201D}]
   if type(autor) == label {
     [ ]
     cite(autor, form: "normal", supplement: _abnt-cite-supplement(volume: volume, pagina: pagina, localizacao: localizacao, grifo: grifo, traducao: traducao))
@@ -80,10 +92,11 @@
   localizacao: none,
   grifo: none,
   traducao: none,
+  ponto: true,
   ..args,
 ) = {
   let pos = args.pos()
-  let body = pos.last()
+  let body = _trim-body(pos.last())
   let rest = pos.slice(0, -1)
   if autor == none and rest.len() >= 1 { autor = rest.at(0) }
   if ano == none and rest.len() >= 2 { ano = rest.at(1) }
@@ -96,7 +109,7 @@
   )
   v(1em)
   pad(left: 4cm)[
-    #set text(size: 10pt)
+    #set text(size: 10pt, top-edge: abnt-top-edge, bottom-edge: abnt-bottom-edge)
     #set par(
       leading: abnt-leading(1),
       spacing: abnt-leading(1),
@@ -107,6 +120,7 @@
     #if de-bib {
       [ ]
       cite(autor, form: "normal", supplement: _abnt-cite-supplement(volume: volume, pagina: pagina, localizacao: localizacao, grifo: grifo, traducao: traducao))
+      if ponto [.]
     } else if tem-fonte {
       // Sobrenome com apenas a inicial maiúscula (NBR 10520:2023).
       [ (]
@@ -121,6 +135,7 @@
       if traducao != none { [, tradução #traducao] }
       if grifo != none { [, grifo #grifo] }
       [)]
+      if ponto [.]
     }
   ]
   v(1em)

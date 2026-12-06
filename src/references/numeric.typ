@@ -39,7 +39,19 @@
 //
 // ============================================================================
 
-#import "../core/spacing.typ": abnt-leading
+#import "../core/spacing.typ": abnt-leading, abnt-top-edge, abnt-bottom-edge
+
+// Remove espaços das pontas em blocos multilinha ([ \n texto \n ])
+#let _num-trim(body) = {
+  if type(body) == content and body.has("children") {
+    let filhos = body.children
+    while filhos.len() > 0 and filhos.first() == [ ] { filhos = filhos.slice(1) }
+    while filhos.len() > 0 and filhos.last() == [ ] { filhos = filhos.slice(0, -1) }
+    filhos.join()
+  } else {
+    body
+  }
+}
 
 // Estado global para o sistema numerico
 // Armazena o mapeamento de chaves de citacao para numeros
@@ -140,6 +152,9 @@
   chave,
   pagina: none,
   volume: none,
+  localizacao: none,
+  grifo: none,
+  traducao: none,
   estilo: auto,
   colchetes: auto,
 ) = {
@@ -148,15 +163,14 @@
     let (estilo, colchetes) = _numeric-cfg(estilo, colchetes)
     let num = _numeric-citations.get().at(chave)
 
-    // Formatar localizacao (pagina, volume)
-    let loc = if pagina != none or volume != none {
-      let parts = ()
-      if volume != none { parts.push([v. #volume]) }
-      if pagina != none { parts.push([p. #pagina]) }
-      [, #parts.join(", ")]
-    } else {
-      []
-    }
+    // Formatar localizacao (volume, pagina, localizacao livre, traducao, grifo)
+    let parts = ()
+    if volume != none { parts.push([v. #volume]) }
+    if pagina != none { parts.push([p. #pagina]) }
+    if localizacao != none { parts.push([#localizacao]) }
+    if traducao != none { parts.push([tradução #traducao]) }
+    if grifo != none { parts.push([grifo #grifo]) }
+    let loc = if parts.len() > 0 { [, #parts.join(", ")] } else { [] }
 
     // Formatar saida conforme estilo
     if estilo == "superscript" {
@@ -190,10 +204,22 @@
   chave,
   pagina: none,
   volume: none,
+  localizacao: none,
+  grifo: none,
+  traducao: none,
   estilo: auto,
   colchetes: auto,
 ) = {
-  citar-num(chave, pagina: pagina, volume: volume, estilo: estilo, colchetes: colchetes)
+  citar-num(
+    chave,
+    pagina: pagina,
+    volume: volume,
+    localizacao: localizacao,
+    grifo: grifo,
+    traducao: traducao,
+    estilo: estilo,
+    colchetes: colchetes,
+  )
 }
 
 /// Citacao numerica multipla
@@ -269,14 +295,14 @@
     let cons-loc = if pagina-consultada != none { [, p. #pagina-consultada] } else { [] }
 
     if estilo == "superscript" {
-      super[#chave-original#orig-loc apud #cons-num#cons-loc]
+      super[#chave-original#orig-loc #emph[apud] #cons-num#cons-loc]
     } else {
       let (open, close) = if colchetes == "[]" {
         ("[", "]")
       } else {
         ("(", ")")
       }
-      [#open#chave-original#orig-loc apud #cons-num#cons-loc#close]
+      [#open#chave-original#orig-loc #emph[apud] #cons-num#cons-loc#close]
     }
   }
 }
@@ -300,53 +326,76 @@
 #let citacao-num-curta(
   chave,
   pagina: none,
+  volume: none,
+  localizacao: none,
+  grifo: none,
+  traducao: none,
+  ponto: true,
   estilo: auto,
   colchetes: auto,
   body,
 ) = {
-  // O conteudo escrito em varias linhas ([\n texto\n]) traz espaco no comeco e no
-  // fim; com aspas retas isso inverte a aspa de fechamento (“ texto “). Tira os
-  // espacos das pontas e usa aspas tipograficas explicitas.
-  let miolo = if body.has("children") {
-    let filhos = body.children
-    while filhos.len() > 0 and filhos.first() == [ ] { filhos = filhos.slice(1) }
-    while filhos.len() > 0 and filhos.last() == [ ] { filhos = filhos.slice(0, -1) }
-    filhos.join()
-  } else { body }
-  [“#miolo” #citar-num(chave, pagina: pagina, estilo: estilo, colchetes: colchetes).]
+  let miolo = _num-trim(body)
+  let chamada = citar-num(
+    chave,
+    pagina: pagina,
+    volume: volume,
+    localizacao: localizacao,
+    grifo: grifo,
+    traducao: traducao,
+    estilo: estilo,
+    colchetes: colchetes,
+  )
+  context {
+    let (est, _) = _numeric-cfg(estilo, colchetes)
+    let sep = if est == "superscript" { [] } else { [ ] }
+    [“#miolo”#sep#chamada#if ponto [.]]
+  }
 }
 
 /// Citacao direta longa (mais de 3 linhas) com numero
 ///
-/// Formatada com recuo de 4cm, fonte menor, espacamento simples, sem aspas.
-/// Numero ao final da citacao.
-///
-/// Exemplo:
-/// ```typst
-/// #citacao-num-longa("silva2023", pagina: "45-46")[
-///   A teleconferencia permite ao individuo participar de um encontro
-///   nacional ou regional sem a necessidade de deixar seu local de
-///   origem. Tipos comuns de teleconferencia incluem o uso de televisao,
-///   telefone e computador.
-/// ]
-/// ```
+/// Formatada com recuo de 4cm, fonte menor (10pt), espacamento simples, sem aspas.
+/// Numero ao final da citacao. Use `ponto: false` se a frase continuar depois.
 #let citacao-num-longa(
   chave,
   pagina: none,
+  volume: none,
+  localizacao: none,
+  grifo: none,
+  traducao: none,
+  ponto: true,
   estilo: auto,
   colchetes: auto,
   body,
 ) = {
-  set par(
-    first-line-indent: 0pt,
-    leading: abnt-leading(1), // espacamento simples
+  let miolo = _num-trim(body)
+  let chamada = citar-num(
+    chave,
+    pagina: pagina,
+    volume: volume,
+    localizacao: localizacao,
+    grifo: grifo,
+    traducao: traducao,
+    estilo: estilo,
+    colchetes: colchetes,
   )
-  set text(size: 10pt) // fonte menor
-
-  block(
-    inset: (left: 4cm),
-    [#body #citar-num(chave, pagina: pagina, estilo: estilo, colchetes: colchetes).]
-  )
+  v(1em)
+  pad(left: 4cm)[
+    #set text(size: 10pt, top-edge: abnt-top-edge, bottom-edge: abnt-bottom-edge)
+    #set par(
+      leading: abnt-leading(1),
+      spacing: abnt-leading(1),
+      first-line-indent: 0pt,
+      justify: true,
+    )
+    #context {
+      let (est, _) = _numeric-cfg(estilo, colchetes)
+      let sep = if est == "superscript" { [] } else { [ ] }
+      [#miolo#sep#chamada#if ponto [.]]
+    }
+  ]
+  v(1em)
 }
 
 // ============================================================================
@@ -378,16 +427,18 @@
   itens,
   titulo: "REFERÊNCIAS",
 ) = {
-  // Titulo da secao
+  // Titulo da secao (o vão de 41,4pt já vem da regra de heading em setup.typ)
   heading(level: 1, numbering: none, titulo)
 
-  v(1em)
-
-  // Configuracao de paragrafo para referencias
+  // Configuracao de paragrafo para referencias (NBR 6023 6.3 / NBR 10520 6.2.1):
+  // espaco simples, alinhadas a esquerda, separadas entre si por 1 linha simples em branco
+  set text(top-edge: abnt-top-edge, bottom-edge: abnt-bottom-edge)
   set par(
     hanging-indent: 0pt,
     first-line-indent: 0pt,
-    leading: abnt-leading(1), // espacamento simples
+    leading: abnt-leading(1),
+    spacing: abnt-leading(2),
+    justify: false,
   )
 
   context {
@@ -397,24 +448,13 @@
     let ordered = itens.filter(item => item.at(0) in citations)
                        .sorted(key: item => citations.at(item.at(0)))
 
-    // Itens nao citados vao ao final (se full: true)
-    let uncited = itens.filter(item => item.at(0) not in citations)
-
-    // Renderizar referencias numeradas
+    // Renderizar referencias numeradas (numero regular, sem negrito)
     for item in ordered {
       let (key, content) = item
       let num = citations.at(key)
 
-      block(spacing: 0.8em)[
-        #text(weight: "bold")[#num] #h(0.5em) #content
-      ]
-    }
-
-    // Avisar sobre referencias nao citadas
-    if uncited.len() > 0 {
-      v(1em)
-      text(fill: gray, size: 9pt)[
-        _Nota: #uncited.len() referencia(s) nao citada(s) no texto foram omitidas._
+      block(above: abnt-leading(2), below: abnt-leading(2))[
+        #num #h(0.25em) #content
       ]
     }
   }
@@ -428,13 +468,17 @@
 /// - num: numero da referencia
 /// - conteudo: conteudo formatado da referencia (conforme NBR 6023:2018)
 #let ref-numerica(num, conteudo) = {
+  set text(top-edge: abnt-top-edge, bottom-edge: abnt-bottom-edge)
   set par(
     hanging-indent: 0pt,
     first-line-indent: 0pt,
+    leading: abnt-leading(1),
+    spacing: abnt-leading(2),
+    justify: false,
   )
 
-  block(spacing: 0.8em)[
-    #text(weight: "bold")[#num] #h(0.5em) #conteudo
+  block(above: abnt-leading(2), below: abnt-leading(2))[
+    #num #h(0.25em) #conteudo
   ]
 }
 

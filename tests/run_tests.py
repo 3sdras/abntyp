@@ -166,6 +166,92 @@ def test_relatorio_errata(tmpdir):
 
     print("  [OK] nbr14724_relatorio_errata.typ")
 
+def test_csl_sync():
+    res = subprocess.run(
+        [sys.executable, os.path.join(TESTS_DIR, "gerar_csl_auxiliares.py"), "--check"],
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0, res.stderr or res.stdout
+    print("  [OK] CSL auxiliares sincronizados com abnt.csl")
+
+def test_nbr10520_autordata(tmpdir):
+    pdf_path = os.path.join(tmpdir, "nbr10520.pdf")
+    compile_typ(os.path.join(TESTS_DIR, "nbr10520_citacoes.typ"), pdf_path)
+
+    with pdfplumber.open(pdf_path) as pdf:
+        full_text = "\n".join(p.extract_text() or "" for p in pdf.pages)
+        # R01: sem letras falsas 1995a / 1998b
+        assert "1995a" not in full_text and "1998b" not in full_text, f"R01 falhou (letras falsas):\n{full_text}"
+        assert "(Cagliari, 1986, p. 104 apud Suassuna, 1995, p. 55)" in full_text, "R01 apud incorreto"
+        # R02: obra sem autoria em pag() preserva título
+        assert "Anteprojeto [...] (1987, p. 55)" in full_text, "R02 falhou"
+        # R03: apud com consultada sem autoria
+        assert "(Freire, 1994 apud A flor [...], 1995, p. 4)" in full_text, "R03 falhou"
+        # R04 + R06: mistura @chave e pag() mantém desambiguação e ordem direta O. Barbosa
+        assert "(Barbosa, C., 1958)" in full_text and "O. Barbosa (1958)" in full_text, f"R04A/R06 falhou:\n{full_text}"
+        assert "Reeside (1927a)" in full_text and "(Reeside, 1927b)" in full_text, f"R04B falhou:\n{full_text}"
+        # R05: anos separados por vírgula
+        assert "(Dreyfuss, 1989, 1991, 1995)" in full_text, "R05A falhou"
+        assert "Cruz, Correa e Costa (1998, 1999, 2000)" in full_text, "R05B falhou"
+        # R07: evento sem autor sem MAIÚSCULAS
+        assert "(Anais [...], 2020)" in full_text, "R07 falhou"
+        # R13: ponto final automático em citacao-longa
+        assert "(Nichols, 1993, p. 181)." in full_text, "R13 falhou"
+        # R14: sem espaços dentro das aspas em citacao-curta
+        assert "\u201ctexto sem espaços nas pontas\u201d" in full_text, "R14 falhou"
+        # R18: pag() com localizacao, traducao, grifo
+        assert "Brody e Harnad (2004, slide 2, tradução nossa, grifo nosso)" in full_text, "R18 falhou"
+        # R19: citar-varios com acento ordenado (Ávila antes de Costa)
+        assert "(Ávila, 2019; Costa, 2021; Silva, 2020)" in full_text, "R19 falhou"
+        # R20: apud na sentença
+        assert "Freire (1994, p. 13 apud Suassuna, 1995, p. 55)" in full_text, "R20 falhou"
+        # R21: volume em notas abreviadas
+        assert "Id., 2006, v. 1, p. 12." in full_text, "R21 falhou"
+
+        # R15: expressões latinas em itálico no PDF
+        italic_words = {
+            w["text"]
+            for p in pdf.pages
+            for w in p.extract_words(extra_attrs=["fontname"])
+            if "Italic" in w["fontname"] or "Oblique" in w["fontname"]
+        }
+        for tok in ("apud", "et", "al.", "Id.", "Ibid.", "op.", "cit.", "loc.", "passim", "Cf.", "seq."):
+            assert tok in italic_words, f"R15 falhou: '{tok}' não está em itálico ({italic_words})"
+
+    print("  [OK] nbr10520_citacoes.typ")
+
+def test_nbr10520_numerico(tmpdir):
+    pdf_path = os.path.join(tmpdir, "nbr10520_num.pdf")
+    compile_typ(os.path.join(TESTS_DIR, "nbr10520_numerico.typ"), pdf_path)
+
+    with pdfplumber.open(pdf_path) as pdf:
+        p1 = pdf.pages[0]
+        txt1 = p1.extract_text() or ""
+        # R08: expoente colado à aspa de fechamento (sem espaço)
+        assert "viver\u201d1, p. 34 e segue a frase." in txt1, f"R08/R09 falhou:\n{txt1}"
+        # R10: localizacao, traducao, grifo
+        assert "(2, local. 72, tradução nossa, grifo nosso)." in txt1, f"R10 falhou:\n{txt1}"
+        # R15: apud em itálico no numérico
+        italic_words = {w["text"] for w in p1.extract_words(extra_attrs=["fontname"]) if "Italic" in w["fontname"] or "Oblique" in w["fontname"]}
+        assert "apud" in italic_words, "R15 numérico falhou: apud não está em itálico"
+        # R11: citacao-num-longa com passo 11.5pt inclusive entre parágrafos internos
+        il = lines_on_page(p1)
+        cit = [l for l in il if approx(cm(l["x0"]), 7.0, 0.05) and approx(l["size"], 10.0, 0.1)]
+        assert len(cit) >= 4, f"R11: esperadas >=4 linhas em citacao-num-longa, achei {len(cit)}"
+        for a, b in zip(cit, cit[1:]):
+            assert approx(b["top"] - a["top"], 11.5, 0.4), f"R11 passo={b['top'] - a['top']:.2f}pt != 11.5pt"
+
+        # R12: bibliografia-numerica: vão 41.4pt, passo 27.6pt entre entradas, sem nota cinza
+        p2 = pdf.pages[1]
+        txt2 = p2.extract_text() or ""
+        assert "omitidas" not in txt2, "R12 falhou: nota cinza de omitidas ainda aparece no PDF"
+        bl = lines_on_page(p2)
+        assert approx(bl[1]["top"] - bl[0]["top"], 41.4, 0.5), f"R12 vão={bl[1]['top'] - bl[0]['top']:.2f}pt"
+        assert approx(bl[2]["top"] - bl[1]["top"], 27.6, 0.5), f"R12 entre entradas={bl[2]['top'] - bl[1]['top']:.2f}pt"
+
+    print("  [OK] nbr10520_numerico.typ")
+
 def test_examples(tmpdir):
     ex_dir = os.path.join(ROOT, "examples")
     for name in sorted(os.listdir(ex_dir)):
@@ -174,10 +260,13 @@ def test_examples(tmpdir):
     print("  [OK] examples/*.typ (todos os exemplos acadêmicos)")
 
 def main():
+    test_csl_sync()
     with tempfile.TemporaryDirectory() as tmpdir:
         test_anverso(tmpdir)
         test_frente_verso(tmpdir)
         test_relatorio_errata(tmpdir)
+        test_nbr10520_autordata(tmpdir)
+        test_nbr10520_numerico(tmpdir)
         test_examples(tmpdir)
     print("\nTodos os testes passaram.")
 

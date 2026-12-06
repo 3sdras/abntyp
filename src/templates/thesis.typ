@@ -41,6 +41,8 @@
 /// - cor-links: cor dos links externos (padrão: none = texto preto sublinhado)
 /// - pagina-inicial: número da primeira folha na folha de rosto (padrão: 1; use >1
 ///   para volumes subsequentes de trabalhos em vários volumes, NBR 14724:2024 5.3)
+/// - reiniciar-notas: se `true`, reinicia a numeração das notas de rodapé a cada
+///   seção primária numerada (padrão: `false`, NBR 10520:2023 8.1/8.2)
 /// - arquivo-bibliografia: caminho para arquivo .bib (opcional)
 /// - titulo-bibliografia: título da seção de referências (padrão: "REFERÊNCIAS")
 #let normas-abnt(
@@ -51,6 +53,7 @@
   pagina-inicial: 1,
   cor-links: none,
   enumeracao: "abnt",
+  reiniciar-notas: false,
   arquivo-bibliografia: none,
   titulo-bibliografia: "REFERÊNCIAS",
   body,
@@ -61,6 +64,7 @@
     level-1-pagebreak-impar: frente-verso,
     cor-links: cor-links,
     enumeracao: enumeracao,
+    reiniciar-notas: reiniciar-notas,
   )
 
   // Frente-verso: margens espelhadas (interna 3 cm, externa 2 cm)

@@ -63,6 +63,7 @@
   enumeracao: "abnt",
   suplemento-nivel1: "Seção",
   fator-titulo: 1.5,
+  reiniciar-notas: false,
   body,
 ) = {
   // Guarda o fator de espaçamento para títulos pré-textuais e sumário
@@ -123,6 +124,9 @@
   show heading.where(level: 1): it => {
     if level-1-pagebreak {
       if level-1-pagebreak-impar { pagebreak(weak: true, to: "odd") } else { pagebreak(weak: true) }
+    }
+    if reiniciar-notas and it.numbering != none {
+      counter(footnote).update(0)
     }
     // Sem indicativo numérico (referências, apêndices, anexos…): centralizado (14724 5.2.3)
     let titulo = text(weight: "bold", size: 12pt, _abnt-titulo(it, caixa-alta: true))
