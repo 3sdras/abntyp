@@ -131,7 +131,7 @@ O pacote implementa as seguintes normas ABNT:
 
 == Requisitos
 
-- Typst versão 0.13 ou superior (o recuo `first-line-indent: (amount: ..., all: true)` exige 0.13)
+- Typst versão 0.14 ou superior (exigida para o repasse de `type` em teses e e-localização via `eid`, além da sincronização dos CSL auxiliares)
 - Fontes: o padrão do pacote é Times New Roman (opcionalmente Arial); a NBR 14724:2024 não nomeia fonte, só o corpo de 12 pt. Sem elas, o pacote cai em outra fonte (ver "Pilhas de fonte" em `fonts.typ`); com `fonte: "Arial"` fora do Linux, o Typst emite 1 aviso (ver `fonts.typ`)
 
 == Instalação Local
@@ -1578,9 +1578,9 @@ Com `normas-abnt(arquivo-bibliografia: read("referencias.bib"))`, a seção REFE
 - *Subtítulo:* o campo `subtitle` é *descartado* pelo Typst. Escreva `title = {Título: subtítulo}`; título e subtítulo saem juntos em negrito (limitação do formato CSL).
 - *Entidade como autor:* caixa mista no `.bib` (`{{Organização Mundial da Saúde}}`); a lista de referências põe em maiúsculas sozinha.
 - *Obra sem autoria:* a 1ª palavra do `title` em MAIÚSCULAS e `shorttitle = {Primeira palavra [...]}` para a chamada no texto (`Anteprojeto [...]`, 1987); sem `shorttitle` a chamada sai com o título inteiro.
-- *Mesmo sobrenome e ano:* o estilo desambigua por iniciais, `(Barbosa, C., 1958)`, no Typst 0.13 e 0.14; no 0.15 cai no sufixo `1958a`/`1958b`.
-- *Ordenação:* nos Typst 0.13 e 0.14, nomes que começam por letra acentuada vão para depois do Z; o 0.15 ordena certo.
-- *Tese no Typst 0.13:* o campo `type` é descartado pelo próprio compilador (sai sem `Tese (Doutorado…)`).
+- *Mesmo sobrenome e ano:* o estilo desambigua por iniciais, `(Barbosa, C., 1958)`, no Typst 0.14; no 0.15 cai no sufixo `1958a`/`1958b`.
+- *Ordenação:* no Typst 0.14, nomes que começam por letra acentuada vão para depois do Z; o 0.15 ordena certo.
+- *e-localização (`eid`):* em entradas `@article`, `abnt-bibliography()` reescreve textualmente `eid =` para `type =` (neutralizando eventual `type` preexistente no artigo) para preservar zeros à esquerda (`e03304`). Só atua em entradas `@article` iniciadas no começo da linha e apenas via `abnt-bibliography()`/`referencias()`.
 - *Sem suporte:* legislação, jurisprudência, atos administrativos e documentos de cartório (NBR 6023, 7.11) não têm campos no Typst: escreva a referência à mão. Data incerta (`[s. d.]`, `c1993`, `[197-]`) e `[S. l.: s. n.]` em fotografia, blog ou carta também não são bem tratadas.
 
 === citation.typ - Citações e Referências
@@ -3062,7 +3062,7 @@ O que o pacote ainda não faz ou faz com ressalva. Cada item remete à seção d
 
 *Referências e citações*
 - Legislação, jurisprudência, atos administrativos e documentos de cartório não têm campos no Typst: escreva a referência à mão. Data incerta (`[s. d.]`, `c1993`) não é bem tratada (`bibliography.typ`).
-- O Typst 0.13 descarta o `type` de tese, e a desambiguação por iniciais (`Barbosa, C., 1958`) e a ordem de nomes acentuados dependem da versão do compilador (`bibliography.typ`).
+- A desambiguação por iniciais (`Barbosa, C., 1958`) e a ordem de nomes acentuados dependem da versão do compilador; o suporte a `eid` (e-localização) em `@article` depende de reescrita textual do `.bib` dentro de `abnt-bibliography()` (`bibliography.typ`).
 - No sistema numérico, a proibição de notas de rodapé (10520, 6.2.2) é do autor: o pacote não a impede (`numeric.typ`).
 - `citar-id`, `citar-ibid` e `citar-opcit` não verificam se a nota anterior está na mesma página, como a norma exige (`citation.typ`).
 - `@a @b` nativo separa por `;` os anos do mesmo autor (`Dreyfuss, 1989; 1991`); `citar-varios` junta (`Dreyfuss, 1989, 1991`) (`citation.typ`).

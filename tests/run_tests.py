@@ -293,6 +293,16 @@ def test_nbr6023_referencias(tmpdir):
         # N4: @report com institution não põe UFJ antes do título e usa UFJ como publicadora
         assert "RAMOS, Ivo. UFJ." not in full_text, f"N4 falhou:\n{full_text}"
         assert "RAMOS, Ivo. Relatório técnico. Jataí: UFJ, 2022." in full_text, f"N4 texto:\n{full_text}"
+        # D1 (NBR 6023:2025): DOI com dois-pontos ("DOI: ")
+        assert "DOI: https://doi.org/10.1590/S1980-220X2017020403304." in full_text.replace("//\n", "//"), f"D1 (DOI:) falhou:\n{full_text}"
+        # D2 (NBR 6023:2025, 7.7.6): e-localização preserva zero à esquerda e sai sem prefixo após volume
+        assert "São Paulo, v. 52, e03304, 2018." in full_text, f"D2 (e-localização) falhou:\n{full_text}"
+        assert "e3304" not in full_text, f"D2: zero à esquerda perdido em e03304:\n{full_text}"
+        # D2 regressão: @article com type={Resenha} sem eid não imprime "Resenha" no lugar da página
+        flat_text = " ".join(full_text.split())
+        assert "Curitiba, v. 2, 2021." in flat_text and "Resenha" not in flat_text, f"D2 (type em article) falhou:\n{full_text}"
+        # D2 borda: @article com type e eid simultâneos preserva eid
+        assert "Recife, v. 7, e00912, 2024." in flat_text, f"D2 (type+eid) falhou:\n{full_text}"
 
     print("  [OK] nbr6023_referencias.typ")
 

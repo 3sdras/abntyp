@@ -17,6 +17,8 @@ N3: @eventoSemNome.
 
 N4: @relatorioInst.
 
+D1/D2 (NBR 6023:2025): @moura2018, @artigoComType e @artigoTypeEEid.
+
 #referencias(read("nbr6023_referencias.bib"))
 
 #ref-livro(autor: "Lima, João", titulo: "Livro manual sem dados", ano: 2024)

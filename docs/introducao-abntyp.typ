@@ -736,7 +736,7 @@ Assim como a capa, lê automaticamente de `dados()`. Override parcial é útil e
 
 == Ficha catalográfica
 
-A ficha catalográfica deve ser elaborada por um bibliotecário. Na maioria das instituições, o bibliotecário fornece a ficha pronta em formato PDF. Para incluí-la no documento, basta usar a função `image()` do Typst, que aceita arquivos PDF a partir da versão 0.14.0 (o pacote em si compila a partir da 0.13.0, mas inserir um PDF como imagem exige o Typst 0.14.0 ou mais novo):
+A ficha catalográfica deve ser elaborada por um bibliotecário. Na maioria das instituições, o bibliotecário fornece a ficha pronta em formato PDF. Para incluí-la no documento, basta usar a função `image()` do Typst, que aceita arquivos PDF a partir da versão 0.14.0 (versão mínima exigida pelo pacote):
 
 #exemplo[
   #raw(block: true, lang: "typst", "// Inserir a ficha catalográfica a partir de um PDF
@@ -2084,8 +2084,8 @@ O ABNTyp usa o estilo CSL `abnt.csl` para formatar as referências, baseado no t
 
 O Typst não lê todos os campos do BibTeX/BibLaTeX, e algumas codificações comuns geram uma referência errada. Cinco cuidados:
 
-- *Capítulo de livro:* use `@inbook` com `booktitle` (a obra) e `editor` (o organizador). Com `@incollection`, o Typst 0.13 e 0.14 perdem o "In:" e o título da obra.
-- *Tese e dissertação:* use `publisher` para a instituição (e não `institution` nem `school`, que põem a instituição no lugar errado da referência) e preencha `type` por inteiro, como `type = {Tese (Doutorado em Psicologia)}`; é ele que faz sair "Tese (Doutorado em Psicologia) – Universidade de Brasília". No Typst 0.13, porém, o `type` de tese é descartado pelo próprio Typst.
+- *Capítulo de livro:* use `@inbook` com `booktitle` (a obra) e `editor` (o organizador). Com `@incollection`, o Typst 0.14 perde o "In:" e o título da obra.
+- *Tese e dissertação:* use `publisher` para a instituição (e não `institution` nem `school`, que põem a instituição no lugar errado da referência) e preencha `type` por inteiro, como `type = {Tese (Doutorado em Psicologia)}`; é ele que faz sair "Tese (Doutorado em Psicologia) – Universidade de Brasília".
 - *Subtítulo:* escreva tudo em `title = {Título: subtítulo}`. O campo `subtitle` é descartado, e o subtítulo some da referência. Título e subtítulo saem juntos em negrito (ver a limitação 1, adiante).
 - *Trabalho em evento:* `booktitle = {Anais}` com `eventtitle`, `venue`, `eventdate` e `publisher`; a referência sai "In: SIMPÓSIO BRASILEIRO DE COMPUTAÇÃO, 2023, Porto Alegre. Anais [...]. Porto Alegre: SBC, 2023."
 - *Relatório e norma técnica:* `publisher` no lugar de `institution`.

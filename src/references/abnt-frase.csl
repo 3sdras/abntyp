@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <style class="in-text" version="1.0" default-locale="pt-BR" xmlns="http://purl.org/net/xbiblio/csl">
   <!--
-    ABNT NBR 6023:2018 / NBR 10520:2023 - Estilo autor-data
+    ABNT NBR 6023:2025 / NBR 10520:2023 - Estilo autor-data
 
     Adaptado para o pacote ABNTyp
     Licença: MIT
@@ -30,9 +30,13 @@
       ";" (a norma pede ","), ver citar-varios
     - Legislação, jurisprudência, atos administrativos e documentos de
       cartório: referência manual (o Typst não tem campos para eles)
+    - e-localização de artigos (NBR 6023:2025, 7.7.6): o Hayagriva descarta
+      `eid` e remove zeros à esquerda em `pages`/`number`; use `eid = {e03304}`
+      via `abnt-bibliography()` (que o mapeia para `type` -> CSL `genre`) ou
+      `type = {e03304}` diretamente no .bib
   -->
   <info>
-    <title>ABNT NBR 6023:2018 / NBR 10520:2023 (ABNTyp)</title>
+    <title>ABNT NBR 6023:2025 / NBR 10520:2023 (ABNTyp)</title>
     <title-short>ABNT</title-short>
     <id>https://github.com/3sdras/abntyp/abnt.csl</id>
     <link rel="self" href="https://github.com/3sdras/abntyp/abnt.csl"/>
@@ -401,6 +405,19 @@
       <else-if type="report" match="any">
         <text variable="page" prefix="p. "/>
       </else-if>
+      <else-if type="article-journal article-magazine article-newspaper" match="any">
+        <group delimiter=", ">
+          <text macro="volume-issue"/>
+          <choose>
+            <if variable="page">
+              <text macro="page-locator"/>
+            </if>
+            <else-if variable="genre">
+              <text variable="genre"/>
+            </else-if>
+          </choose>
+        </group>
+      </else-if>
       <else>
         <group delimiter=", ">
           <text macro="volume-issue"/>
@@ -413,7 +430,7 @@
     <group delimiter=". ">
       <text variable="ISBN" prefix="ISBN "/>
       <text variable="ISSN" prefix="ISSN "/>
-      <text variable="DOI" prefix="DOI "/>
+      <text variable="DOI" prefix="DOI: "/>
     </group>
   </macro>
   <macro name="collection">
