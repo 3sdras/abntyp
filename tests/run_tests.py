@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Suíte de regressão geométrica e estrutural do ABNTyp (NBR 14724:2024)."""
+import os
+import subprocess
+import sys
+import tempfile
+import pdfplumber
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TESTS_DIR = os.path.join(ROOT, "tests")
+PT_TO_CM = 2.54 / 72.0
+
+def cm(pt):
+    return pt * PT_TO_CM
+
+def approx(actual, expected, tol=0.25):
+    return abs(actual - expected) <= tol
+
+def compile_typ(src_path, out_pdf):
+    res = subprocess.run(
+        ["typst", "compile", "--root", ROOT, src_path, out_pdf],
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode != 0:
+        raise AssertionError(f"Falha ao compilar {src_path}:\n{res.stderr}")
+    if res.stderr.strip():
+        print(f"  [warn] {os.path.basename(src_path)}: {res.stderr.strip()}")
+
+def lines_on_page(page, min_top=75):
+    words = [w for w in page.extract_words(extra_attrs=["size"]) if w["top"] >= min_top]
+    by_y = {}
+    for w in words:
+        by_y.setdefault(round(w["top"], 1), []).append(w)
+    out = []
+    for y in sorted(by_y):
+        lw = sorted(by_y[y], key=lambda x: x["x0"])
+        out.append({
+            "top": y,
+            "x0": lw[0]["x0"],
+            "x1": lw[-1]["x1"],
+            "size": lw[0]["size"],
+            "text": " ".join(x["text"] for x in lw),
+        })
+    return out
+
+def header_nums(page):
+    return [w for w in page.extract_words(extra_attrs=["size"]) if w["top"] < 75]
+
+def test_anverso(tmpdir):
+    pdf_path = os.path.join(tmpdir, "anverso.pdf")
+    compile_typ(os.path.join(TESTS_DIR, "nbr14724_anverso.typ"), pdf_path)
+
+    with pdfplumber.open(pdf_path) as pdf:
+        # 1. Papel A4
+        p1 = pdf.pages[0]
+        assert approx(cm(p1.width), 21.0, 0.05) and approx(cm(p1.height), 29.7, 0.05), "Papel deve ser A4"
+
+        # 2. Folha de rosto: natureza a 11.0cm (meio da mancha gráfica), 12pt
+        p_rosto = pdf.pages[1]
+        assert header_nums(p_rosto) == [], "Folha de rosto não deve exibir número"
+        nat = [l for l in lines_on_page(p_rosto) if "Dissertação" in l["text"]][0]
+        assert approx(cm(nat["x0"]), 11.0, 0.05), f"Natureza x0={cm(nat['x0']):.2f}cm != 11.0cm"
+        assert approx(nat["size"], 12.0, 0.1), f"Natureza size={nat['size']} != 12pt"
+
+        # 3. Ficha catalográfica: alinhada à esquerda dentro da caixa (x0 = 5.25cm), 10pt
+        p_ficha = pdf.pages[2]
+        ficha_lines = lines_on_page(p_ficha)
+        assert approx(cm(ficha_lines[0]["x0"]), 5.25, 0.05), f"Ficha desalinhada: x0={cm(ficha_lines[0]['x0']):.2f}cm"
+        assert approx(ficha_lines[0]["size"], 10.0, 0.1), "Ficha deve ser 10pt"
+
+        # 4. Errata: vão 41.4pt, referência em espaço simples (13.8pt)
+        p_errata = pdf.pages[3]
+        el = lines_on_page(p_errata)
+        assert approx(el[1]["top"] - el[0]["top"], 41.4, 0.5), f"Errata vão={el[1]['top'] - el[0]['top']:.2f}pt"
+        assert approx(el[2]["top"] - el[1]["top"], 13.8, 0.5), f"Errata ref leading={el[2]['top'] - el[1]['top']:.2f}pt"
+
+        # 5. Lista de ilustrações (tipo: "todas"): inclui Figura e Quadro, exclui Listagem (raw)
+        p_lista = pdf.pages[7]
+        lista_txt = "\n".join(l["text"] for l in lines_on_page(p_lista))
+        assert "Figura 1 —" in lista_txt and "Quadro 1 —" in lista_txt, "Lista deve conter Figura e Quadro com travessão"
+        assert "Listagem" not in lista_txt, "Lista de ilustrações não deve incluir raw/Listagem"
+
+        # 6. Sumário: vão 41.4pt, passo 20.7pt (1,5)
+        p_sum = pdf.pages[10]
+        sl = lines_on_page(p_sum)
+        assert approx(sl[1]["top"] - sl[0]["top"], 41.4, 0.5), f"Sumário vão={sl[1]['top'] - sl[0]['top']:.2f}pt"
+        assert approx(sl[2]["top"] - sl[1]["top"], 20.7, 0.5), f"Sumário passo={sl[2]['top'] - sl[1]['top']:.2f}pt"
+
+        # 7. Página da Introdução (P12 do PDF): número = 9 (capa, ficha e errata não contam)
+        #    Flutuante no topo, vão 41.4pt, citação longa 7.0cm/10pt/11.5pt, rodapé 10pt/11.5pt
+        p_intro = pdf.pages[11]
+        h_intro = header_nums(p_intro)
+        assert len(h_intro) == 1 and h_intro[0]["text"] == "9", f"Introdução número={h_intro} != ['9']"
+        assert approx(cm(p_intro.width - h_intro[0]["x1"]), 2.0, 0.05), "Número deve ficar a 2.0cm da borda direita"
+        il = lines_on_page(p_intro)
+        assert "Figura 1 —" in il[0]["text"], f"Figura flutuante deveria estar no topo, veio: {il[0]['text']}"
+
+        # Encontrar 1 INTRODUÇÃO e 1.1 SUBSEÇÃO
+        idx_h1 = next(i for i, l in enumerate(il) if "INTRODUÇÃO" in l["text"])
+        assert approx(il[idx_h1 + 1]["top"] - il[idx_h1]["top"], 41.4, 0.5), "Vão após seção primária != 41.4pt"
+        idx_h2 = next(i for i, l in enumerate(il) if "SUBSEÇÃO" in l["text"])
+        assert approx(il[idx_h2 + 1]["top"] - il[idx_h2]["top"], 41.4, 0.5), "Vão após subseção != 41.4pt"
+
+        # Citação longa (linhas em x0=7.0cm e 10pt)
+        cit = [l for l in il if approx(cm(l["x0"]), 7.0, 0.05) and approx(l["size"], 10.0, 0.1) and l["top"] < 650]
+        assert len(cit) >= 2, f"Esperadas >=2 linhas na citação longa, achei {len(cit)}"
+        assert approx(cit[1]["top"] - cit[0]["top"], 11.5, 0.3), "Citação longa leading != 11.5pt"
+
+        # Notas de rodapé: 10pt uniforme e 11.5pt intra e inter-notas
+        fn = [l for l in il if l["top"] > 700 and approx(l["size"], 10.0, 0.5)]
+        assert len(fn) >= 3, f"Esperadas >=3 linhas de rodapé, achei {len(fn)}"
+        for l in fn:
+            assert approx(l["size"], 10.0, 0.1), f"Rodapé size={l['size']} != 10.0pt"
+        for a, b in zip(fn, fn[1:]):
+            assert approx(b["top"] - a["top"], 11.5, 0.4), f"Rodapé passo={b['top'] - a['top']:.2f}pt != 11.5pt"
+
+        # 8. Página de figuras relativas (P13): 80%=12.8cm, 50%=8.0cm, 100%=16.0cm, 2cm<=3 linhas
+        p_figs = pdf.pages[12]
+        rects = sorted([r for r in p_figs.rects if r["width"] > 20 and r["height"] > 20], key=lambda r: r["top"])
+        widths = [round(cm(r["width"]), 2) for r in rects]
+        assert widths == [12.8, 8.0, 16.0, 2.0], f"Larguras relativas erradas: {widths}"
+        fl = lines_on_page(p_figs)
+        q_lines = [l for l in fl if l["top"] > rects[2]["bottom"] and l["top"] < rects[3]["top"] and not l["text"].startswith("Fonte:")]
+        assert len(q_lines) <= 3, f"Quadro 2cm quebrou em {len(q_lines)} linhas (>3)"
+
+        # 9. Apêndice com travessão
+        p_ap = pdf.pages[13]
+        assert any("APÊNDICE A —" in l["text"] for l in lines_on_page(p_ap)), "Apêndice deve usar travessão —"
+
+    print("  [OK] nbr14724_anverso.typ")
+
+def test_frente_verso(tmpdir):
+    pdf_path = os.path.join(tmpdir, "fv.pdf")
+    compile_typ(os.path.join(TESTS_DIR, "nbr14724_frente_verso.typ"), pdf_path)
+
+    with pdfplumber.open(pdf_path) as pdf:
+        # Localiza página da Introdução (exclui Sumário) e verso seguinte
+        intro_idx = next(
+            i for i, p in enumerate(pdf.pages)
+            if any("INTRODUÇÃO" in l["text"] for l in lines_on_page(p))
+            and not any("SUMÁRIO" in l["text"] for l in lines_on_page(p))
+        )
+        assert (intro_idx + 1) % 2 == 1, "Introdução deve abrir em página física ímpar (anverso)"
+        h_anv = header_nums(pdf.pages[intro_idx])
+        h_ver = header_nums(pdf.pages[intro_idx + 1])
+        # Contagem literal da 5.3: ficha (verso da folha de rosto) e errata não contam
+        # rosto=1, resumo=2, verso=3, sumário=4, verso=5, intro=6 (anverso, direita), verso=7 (esquerda)
+        assert h_anv[0]["text"] == "6" and approx(cm(pdf.pages[intro_idx].width - h_anv[0]["x1"]), 2.0, 0.05), f"Anverso={h_anv}"
+        assert h_ver[0]["text"] == "7" and approx(cm(h_ver[0]["x0"]), 2.0, 0.05), f"Verso={h_ver}"
+
+    print("  [OK] nbr14724_frente_verso.typ")
+
+def test_relatorio_errata(tmpdir):
+    pdf_path = os.path.join(tmpdir, "rel.pdf")
+    compile_typ(os.path.join(TESTS_DIR, "nbr14724_relatorio_errata.typ"), pdf_path)
+
+    with pdfplumber.open(pdf_path) as pdf:
+        heads = [[w["text"] for w in header_nums(p)] for p in pdf.pages]
+        # P1 capa=[], P2 rosto=['11'], P3 errata=[], P4 errata cont=[], P5 sumario=['12'], P6 intro=['13']
+        assert heads == [[], ["11"], [], [], ["12"], ["13"]], f"Cabeçalhos inesperados: {heads}"
+        # Relatório em espaço simples: vão de títulos = 27.6pt, sumário = 13.8pt
+        sl = lines_on_page(pdf.pages[4])
+        assert approx(sl[1]["top"] - sl[0]["top"], 27.6, 0.5), f"Sumário relatório vão={sl[1]['top'] - sl[0]['top']:.2f}pt"
+        assert approx(sl[2]["top"] - sl[1]["top"], 13.8, 0.5), f"Sumário relatório passo={sl[2]['top'] - sl[1]['top']:.2f}pt"
+
+    print("  [OK] nbr14724_relatorio_errata.typ")
+
+def test_examples(tmpdir):
+    ex_dir = os.path.join(ROOT, "examples")
+    for name in sorted(os.listdir(ex_dir)):
+        if name.endswith(".typ") and not name.startswith("slides-"):
+            compile_typ(os.path.join(ex_dir, name), os.path.join(tmpdir, name + ".pdf"))
+    print("  [OK] examples/*.typ (todos os exemplos acadêmicos)")
+
+def main():
+    with tempfile.TemporaryDirectory() as tmpdir:
+        test_anverso(tmpdir)
+        test_frente_verso(tmpdir)
+        test_relatorio_errata(tmpdir)
+        test_examples(tmpdir)
+    print("\nTodos os testes passaram.")
+
+if __name__ == "__main__":
+    main()
