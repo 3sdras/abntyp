@@ -155,10 +155,16 @@
     author: if autores.len() > 0 { autores.map(a => a.name).join(", ") } else { () },
   )
 
-  show: with-abnt-setup.with(fonte: fonte, level-1-pagebreak: false, enumeracao: enumeracao)
-
   // Espaçamento simples (padrão) ou 1,5 em todo o artigo
   let k = if espacamento == "simples" { 1 } else { 1.5 }
+
+  show: with-abnt-setup.with(
+    fonte: fonte,
+    level-1-pagebreak: false,
+    enumeracao: enumeracao,
+    fator-titulo: k,
+  )
+
   set par(leading: abnt-leading(k), spacing: abnt-leading(k))
 
   // Paginação visível desde o início para artigos

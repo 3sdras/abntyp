@@ -85,6 +85,10 @@
   (top: 3cm, bottom: 2cm, left: 3cm, right: 2cm)
 }
 
+/// Página inicial da contagem na folha de rosto (padrão: 1; >1 para volume 2+,
+/// NBR 14724:2024 5.3).
+#let abnt-pagina-inicial = state("abnt-pagina-inicial", 1)
+
 /// Número de página automático (NBR 14724 / NBR 10719).
 /// Retorna conteúdo para usar em `header:` ou `footer:`.
 /// - paginacao: "auto" (visível a partir da primeira seção primária numerada),
@@ -113,14 +117,17 @@
     let fichas = query(<abnt-ficha>).map(m => m.location().position().page)
     if primeira != none and atual >= primeira and atual >= inicio and atual not in fichas {
       let lado = if centro { center } else if frente-verso and calc.even(atual) { left } else { right }
-      align(lado, text(size: 10pt, str(counter(page).get().first())))
+      // Na folha de rosto (`atual == inicio`), o cabeçalho é avaliado antes de
+      // `marcar-folha-rosto()` atualizar `counter(page)`: usar `abnt-pagina-inicial`.
+      let num = if atual == inicio and rosto.len() > 0 {
+        abnt-pagina-inicial.get()
+      } else {
+        counter(page).get().first()
+      }
+      align(lado, text(size: 10pt, str(num)))
     }
   }
 }
-
-/// Página inicial da contagem na folha de rosto (padrão: 1; >1 para volume 2+,
-/// NBR 14724:2024 5.3).
-#let abnt-pagina-inicial = state("abnt-pagina-inicial", 1)
 
 /// Marca a folha de rosto: a contagem de páginas passa a valer `abnt-pagina-inicial`
 /// (padrão 1) aqui. Com `primeiro: true` (livro: falsa folha de rosto e folha de

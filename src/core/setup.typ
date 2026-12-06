@@ -20,14 +20,14 @@
   } else { corpo }
 }
 
-// Um espaço de 1,5 em branco entre título e texto (NBR 14724:2024 5.2.2):
-// passo baseline-to-baseline de duas linhas em 1,5 (= 2 × 1,5 × 1,15em = 3,45em;
-// descontando top-edge 0,7em, o vão do bloco é 2,75em = 33pt → 41,4pt entre bases em 12pt).
-#let _vao-15 = 2 * 1.5 * 1.15em - (abnt-top-edge - abnt-bottom-edge)
+// Um espaço em branco entre título e texto com fator `k` (1,5 na NBR 14724 5.2.2;
+// 1 em documentos de espaço simples): passo baseline-to-baseline = 2 × k × 1,15em;
+// descontando top-edge 0,7em, em 12pt produz 41,4pt (k=1,5) ou 27,6pt (k=1).
+#let _vao(k) = 2 * k * 1.15em - (abnt-top-edge - abnt-bottom-edge)
 
 // O `heading` nativo é `sticky` (não fica sozinho no pé da página), mas as regras abaixo o
-// substituem; este bloco devolve a propriedade com o vão exato de 1 espaço de 1,5.
-#let _titulo-sticky(body) = text(size: 12pt, block(sticky: true, above: _vao-15, below: _vao-15, body))
+// substituem; este bloco devolve a propriedade com o vão calibrado pelo fator `k`.
+#let _titulo-sticky(body, k: 1.5) = text(size: 12pt, block(sticky: true, above: _vao(k), below: _vao(k), body))
 
 /// Aplica toda a configuração padrão ABNT ao documento.
 ///
@@ -61,6 +61,7 @@
   cor-links: none,
   enumeracao: "abnt",
   suplemento-nivel1: "Seção",
+  fator-titulo: 1.5,
   body,
 ) = {
   // Página A4 com margens ABNT
@@ -121,27 +122,27 @@
     }
     // Sem indicativo numérico (referências, apêndices, anexos…): centralizado (14724 5.2.3)
     let titulo = text(weight: "bold", size: 12pt, _abnt-titulo(it, caixa-alta: true))
-    _titulo-sticky(if it.numbering == none { align(center, titulo) } else { titulo })
+    _titulo-sticky(if it.numbering == none { align(center, titulo) } else { titulo }, k: fator-titulo)
   }
 
   // Seção secundária (nível 2): MAIÚSCULAS, regular
   show heading.where(level: 2): it => {
-    _titulo-sticky(text(weight: "regular", size: 12pt, _abnt-titulo(it, caixa-alta: true)))
+    _titulo-sticky(text(weight: "regular", size: 12pt, _abnt-titulo(it, caixa-alta: true)), k: fator-titulo)
   }
 
   // Seção terciária (nível 3): Minúsculas, negrito
   show heading.where(level: 3): it => {
-    _titulo-sticky(text(weight: "bold", size: 12pt, _abnt-titulo(it, caixa-alta: false)))
+    _titulo-sticky(text(weight: "bold", size: 12pt, _abnt-titulo(it, caixa-alta: false)), k: fator-titulo)
   }
 
   // Seção quaternária (nível 4): Minúsculas, regular
   show heading.where(level: 4): it => {
-    _titulo-sticky(text(weight: "regular", size: 12pt, _abnt-titulo(it, caixa-alta: false)))
+    _titulo-sticky(text(weight: "regular", size: 12pt, _abnt-titulo(it, caixa-alta: false)), k: fator-titulo)
   }
 
   // Seção quinária (nível 5): Minúsculas, itálico
   show heading.where(level: 5): it => {
-    _titulo-sticky(text(weight: "regular", style: "italic", size: 12pt, _abnt-titulo(it, caixa-alta: false)))
+    _titulo-sticky(text(weight: "regular", style: "italic", size: 12pt, _abnt-titulo(it, caixa-alta: false)), k: fator-titulo)
   }
 
   // Links externos (URLs) visíveis como links: sublinhados, e coloridos se pedido.
@@ -190,6 +191,14 @@
       show figure.caption: cap => layout(avail => {
         let medido = measure(width: avail.width, it.body).width
         let largura = if medido > 0pt { calc.min(avail.width, medido) } else { avail.width }
+        // Evita título espremido também em `figure(...)` avulsa (fora de `container()`).
+        let linhas(w) = {
+          let h = measure(block(width: w, cap)).height
+          1 + (h - 0.7 * 12pt) / (1.15 * 12pt)
+        }
+        while linhas(largura) > 3.1 and largura < avail.width {
+          largura = calc.min(avail.width, largura + 1cm)
+        }
         block(width: largura, align(left, cap))
       })
       it

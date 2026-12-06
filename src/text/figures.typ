@@ -139,7 +139,7 @@
             largura = calc.min(avail.width, largura + 1cm)
           }
         }
-        align(center, box(width: largura, align(center, body)))
+        body
         rodape-bloco(largura)
       })
     },

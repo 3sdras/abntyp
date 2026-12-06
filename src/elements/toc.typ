@@ -44,16 +44,20 @@
         style: if n == 5 { "italic" } else { "normal" },
         x,
       )
-      if n == 1 { v(0.5em) }
-      block(link(el.location(), grid(
-        columns: (largura, 1fr),
-        estilo(it.prefix()),
-        [
-          #estilo(if n in (1, 2) { upper(it.body()) } else { it.body() })
-          #box(width: 1fr, it.fill)
-          #it.page()
-        ],
-      )))
+      let esp-entrada = abnt-leading(fator)
+      block(
+        above: if n == 1 { esp-entrada + 0.5em } else { esp-entrada },
+        below: esp-entrada,
+        link(el.location(), grid(
+          columns: (largura, 1fr),
+          estilo(it.prefix()),
+          [
+            #estilo(if n in (1, 2) { upper(it.body()) } else { it.body() })
+            #box(width: 1fr, it.fill)
+            #it.page()
+          ],
+        )),
+      )
     }
   }
 
@@ -129,7 +133,7 @@
     let alvo = if tipos == none {
       let kinds = query(figure)
         .map(f => f.kind)
-        .filter(k => k != table and k != "parte")
+        .filter(k => k != table and k != "parte" and k != raw)
         .dedup()
       if kinds.len() == 0 { none } else {
         kinds.map(k => selector(figure.where(kind: k))).reduce((a, b) => a.or(b))

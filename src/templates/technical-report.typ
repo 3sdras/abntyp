@@ -174,19 +174,21 @@
     author: if autores.len() > 0 { autores.map(_autor-nome).join(", ") } else { () },
   )
 
-  show: with-abnt-setup.with(
-    fonte: fonte,
-    suplemento-nivel1: "Capítulo",
-    level-1-pagebreak-impar: frente-verso,
-    enumeracao: enumeracao,
-  )
-
   // Espaçamento (DECISOES #3): simples por padrão; "1,5" volta ao antigo
   assert(
     espacamento in ("simples", "1,5", "1.5"),
     message: "relatorio(): espacamento deve ser \"simples\" ou \"1,5\"",
   )
   let k = if espacamento == "simples" { 1 } else { 1.5 }
+
+  show: with-abnt-setup.with(
+    fonte: fonte,
+    suplemento-nivel1: "Capítulo",
+    level-1-pagebreak-impar: frente-verso,
+    enumeracao: enumeracao,
+    fator-titulo: k,
+  )
+
   set par(leading: abnt-leading(k), spacing: abnt-leading(k))
 
   // Equações em bloco numeradas (NBR 10719 5.7)
