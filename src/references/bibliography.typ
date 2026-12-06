@@ -43,6 +43,20 @@
 /// - Legislação, jurisprudência, atos administrativos e documentos de cartório:
 ///   o Typst não tem campos para eles; escreva a referência à mão (NBR 6023, 7.11)
 /// - Nomes que começam por letra acentuada vão para depois do Z na ordenação
+/// - Obra sem data: a NBR 6023 (8.6.1.3) pede um ano estimado entre colchetes.
+///   Informe `date = {1993?}` (sai `[1993?]` na lista e na chamada); só o campo
+///   `date` aceita o `?` — `year = {1993?}` perde a interrogação. Sem data alguma,
+///   o ABNTyp imprime _[s. d.]_ como marcador visível (forma tradicional, que a
+///   6023:2018 não prevê): trate-o como lembrete de completar o .bib
+/// - Ano aproximado: `date = {1960~}` sai `[1960?]`; para `[ca. 1960]`, escreva a
+///   referência à mão
+/// - Mesmo autor e mesmo ano: as letras `a`/`b` seguem a ordem da primeira
+///   citação no texto, e a lista acompanha as letras (NBR 10520, 6.1.6). Por isso
+///   a lista não desempata pelo título (NBR 6023, 9.1): se quiser a ordem
+///   alfabética, cite primeiro a obra cujo título vem antes
+/// - Mesmo autor, anos diferentes, na mesma chamada: use
+///   `#citar-anos(<souza2001>, <souza2002>)` → `(Souza, 2001, 2002)` (NBR 10520,
+///   6.1.7); `@souza2001 @souza2002` gera `(Souza, 2001; Souza, 2002)`
 #let abnt-bibliography(arquivo, titulo: "REFERÊNCIAS", completa: false) = {
   // Título da seção de referências
   heading(level: 1, numbering: none, titulo)
