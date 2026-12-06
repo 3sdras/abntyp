@@ -5,10 +5,12 @@
 #import "../core/page.typ": abre-anverso, abnt-fator-titulo
 
 // Extrai texto plano de string ou content (ex.: [_Aedes aegypti_.]) para inspecionar pontuação final.
+// Ignora `footnote` para que pontuação dentro de nota não suprima o ponto final das palavras-chave.
 #let _texto-plano(x) = {
   if type(x) == str { x }
   else if type(x) == content {
-    if x.has("text") { x.text }
+    if x.func() == footnote { "" }
+    else if x.has("text") { x.text }
     else if x.has("body") { _texto-plano(x.body) }
     else if x.has("children") { x.children.map(_texto-plano).join() }
     else { "" }

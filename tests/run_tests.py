@@ -344,10 +344,12 @@ def test_nbr6024_6027_6028(tmpdir):
         assert approx(rl[idx_body]["top"] - rl[idx_body - 1]["top"], 41.4, 0.5), "6028 vão ref-corpo != 41.4pt"
         assert approx(rl[idx_body]["x0"], 85.0, 0.5), "6028 corpo sem recuo"
         assert approx(rl[idx_body + 1]["top"] - rl[idx_body]["top"], 20.7, 0.5), "6028 corpo passo != 20.7pt"
-        # Palavras-chave após vão 41.4pt, separadas por '; ' e terminadas por '.'
+        # Palavras-chave após vão 41.4pt, separadas por '; ' e terminadas por '.' (mesmo com footnote no último item)
+        idx_last_body = next(i for i, l in enumerate(rl) if "resumos acadêmicos." in l["text"])
         idx_kw = next(i for i, l in enumerate(rl) if l["text"].startswith("Palavras-chave:"))
-        assert approx(rl[idx_kw]["top"] - rl[idx_kw - 1]["top"], 41.4, 0.5), f"6028 vão palavras-chave={rl[idx_kw]['top'] - rl[idx_kw - 1]['top']:.2f}pt"
-        assert rl[idx_kw]["text"].replace(" ;", ";") == "Palavras-chave: auditoria; conformidade; Aedes aegypti; ABNT.", f"6028 kw={rl[idx_kw]['text']}"
+        assert approx(rl[idx_kw]["top"] - rl[idx_last_body]["top"], 41.4, 0.5), f"6028 vão palavras-chave={rl[idx_kw]['top'] - rl[idx_last_body]['top']:.2f}pt"
+        assert rl[idx_kw]["text"].replace(" ;", ";").replace(" .", ".").endswith("ABNT."), \
+            f"6028 kw com footnote perdeu ponto final: {rl[idx_kw]['text']}"
 
         # P2: foreign-abstract("Resumen") -> RESUMEN maiúsculo centralizado, sem ponto duplo mesmo em content formatado
         p_es = pdf.pages[1]

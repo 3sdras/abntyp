@@ -6,7 +6,7 @@
 // NBR 6028:2021 — Resumo com referência opcional (4.1.5, 4.1.6) e palavras-chave (4.1.7)
 #resumo(
   [Este resumo apresenta o objetivo geral, a metodologia aplicada, os principais resultados obtidos e as conclusões do trabalho em parágrafo único conforme a norma vigente para apresentação de resumos acadêmicos.],
-  palavras-chave: ("auditoria", "conformidade", [#emph[Aedes aegypti]], "ABNT"),
+  palavras-chave: ("auditoria", "conformidade", [#emph[Aedes aegypti]], [ABNT#footnote[Associação Brasileira de Normas Técnicas.]]),
   referencia: [AUTOR, Teste. *Auditoria normativa*: estudo de conformidade. Goiânia: UFG, 2026. 50 p. Disponível em: https://example.org/auditoria-completa-de-conformidade-abnt.],
 )
 
