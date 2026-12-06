@@ -7,7 +7,7 @@
 #import "../core/spacing.typ": *
 #import "../core/dates.typ": *
 #import "../references/abbreviations.typ": *
-#import "article.typ": _cabecalho-artigo
+#import "article.typ": _cabecalho-artigo, _regras-artigo
 
 // Dados do fasciculo, gravados por `periodical()`: a capa, a folha de rosto e a
 // legenda os usam quando o parametro nao e informado (como `dados()` no TCC)
@@ -105,10 +105,10 @@
     reiniciar-notas: reiniciar-notas,
   )
 
-  // Paginação e legenda bibliografica no rodape (periodico-especifico)
+  // Paginação em 10pt uniforme (NBR 6022:2018 6.1) e legenda bibliografica no rodape (NBR 6021)
   set page(
-    numbering: "1",
-    number-align: top + right,
+    header: context align(right, text(size: 10pt, str(counter(page).get().first()))),
+    numbering: none,
     footer: context {
       let data = _per-data(dia, mes-inicio, mes-fim, ano)
 
@@ -176,7 +176,7 @@
   logo: none,
   suplemento: none,
 ) = {
-  set page(numbering: none, footer: none)
+  set page(header: none, numbering: none, footer: none)
 
   context {
     let titulo = _per-resolve(titulo, "titulo", padrao: "")
@@ -284,7 +284,7 @@
   local: none,
 ) = {
   // Sem rodape: a legenda completa desta folha ja esta no corpo (5.7.1.1)
-  set page(numbering: none, footer: none)
+  set page(header: none, numbering: none, footer: none)
 
   context {
     let titulo = _per-resolve(titulo, "titulo", padrao: "")
@@ -347,7 +347,7 @@
   catalogacao: none,
   creditos: none,
 ) = {
-  set page(numbering: none, footer: none)
+  set page(header: none, numbering: none, footer: none)
   set text(size: 10pt, top-edge: abnt-top-edge, bottom-edge: abnt-bottom-edge)
   set par(first-line-indent: 0pt, leading: abnt-leading(1), spacing: abnt-leading(1))
 
@@ -503,6 +503,9 @@
   body,
 ) = {
   _per-marca(titulo, autores: autores)
+  counter(math.equation).update(0)
+
+  show: _regras-artigo
 
   _cabecalho-artigo(
     titulo: titulo,

@@ -523,13 +523,17 @@ def test_nbr6022_artigo(tmpdir):
         assert ".." not in full_text, f"6022/6028 ponto duplo encontrado:\n{full_text}"
         assert "Aedes aegypti." in full_text.replace(" .", "."), "6022 5.1.3 palavra-chave formatada falhou"
 
-        # 5.1.2: afiliações com sistema de chamada próprio (* e †), distinto da nota do corpo
+        # 5.1.2: afiliações com sistema de chamada próprio (* e †) e 1ª nota do corpo iniciando em 1
         p1_words = p1.extract_words(extra_attrs=["size"])
         assert any(w["text"] == "*" for w in p1_words) and any(w["text"] == "†" for w in p1_words), \
             "6022 5.1.2: afiliações devem usar símbolos (*, †)"
+        assert any(w["text"] == "1" and w["top"] > 690 for w in p1_words), \
+            "6022 5.1.2: primeira nota do corpo deve começar em 1 (sem colidir com afiliações)"
         fn_lines = [l for l in lines_on_page(p1) if l["top"] > 690]
         assert any("Doutora em Ciência" in l["text"] and approx(l["size"], 10.0, 0.1) for l in fn_lines), \
             f"6022 6.1 nota de afiliação != 10pt: {fn_lines}"
+        # Abstract em inglês usa hifenização inglesa (sem hífen repetido do português "-textual")
+        assert "\n-textual" not in full_text, "6022: ABSTRACT hifenizou com regra do português (-textual)"
 
         # 6.1: citação longa, legenda de figura, fonte e nota todos em 10pt uniforme
         all_lines = []
@@ -566,6 +570,32 @@ def test_nbr6022_artigo(tmpdir):
         os.unlink(src_bad)
     assert res_bad.returncode != 0 and "NBR 6028:2021 4.1.2" in res_bad.stderr, \
         f"6022/6028: resumo do artigo deveria recusar 2 parágrafos:\n{res_bad.stderr}"
+
+    # 6.1 / 6.5 em periodical-article(): paginação 10pt, legenda 10pt e equação numerada (1)
+    with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_per_", suffix=".typ", delete=False) as f:
+        f.write(
+            '#import "/lib.typ": *\n'
+            '#show: periodical.with(titulo: "Revista Teste", local: "Goiânia", volume: 1, numero: 1, ano: 2026)\n'
+            '#periodical-article(titulo: "Artigo em periódico", resumo: [Resumo único.], palavras-chave: ("teste",))[\n'
+            '= Introdução\n'
+            '$ a + b = c $\n'
+            '#container(titulo: [Figura no periódico], fonte: [Autor (2026).])[#rect(width: 6cm, height: 1.5cm)]\n'
+            ']\n'
+        )
+        per_src = f.name
+    per_pdf = os.path.join(tmpdir, "per_art.pdf")
+    try:
+        compile_typ(per_src, per_pdf)
+    finally:
+        os.unlink(per_src)
+    with pdfplumber.open(per_pdf) as pdf:
+        hn = header_nums(pdf.pages[0])
+        assert len(hn) == 1 and approx(hn[0]["size"], 10.0, 0.1), f"6022 6.1 periodical paginação != 10pt: {hn}"
+        pl = lines_on_page(pdf.pages[0])
+        fig_l = next(l for l in pl if "Figura 1 —" in l["text"])
+        assert approx(fig_l["size"], 10.0, 0.1), f"6022 6.1 periodical legenda != 10pt: {fig_l}"
+        eq_w = next(w for w in pdf.pages[0].extract_words() if w["text"] == "(1)" and w["top"] >= 75)
+        assert approx(eq_w["x1"], 538.6, 1.0), f"6022 6.5 periodical equação (1) desalinhada: {eq_w}"
 
     print("  [OK] nbr6022_artigo.typ")
 

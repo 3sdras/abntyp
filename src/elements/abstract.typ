@@ -76,6 +76,7 @@
   palavras-chave: (),
   rotulo-palavras-chave: "Palavras-chave",
   referencia: none,
+  idioma: none,
 ) = {
   _exigir-paragrafo-unico(conteudo, funcao: "resumo")
   abre-anverso()
@@ -101,6 +102,9 @@
         #referencia
       ]
     }
+
+    // Idioma do resumo estrangeiro para hifenização correta (evita regra do português em inglês)
+    set text(lang: idioma) if idioma != none
 
     // Texto do resumo: parágrafo único seguindo o padrão gráfico do documento (NBR 6028:2021 3.2, 4.1.2)
     set par(
@@ -149,6 +153,7 @@
       palavras-chave: kw,
       rotulo-palavras-chave: "Keywords",
       referencia: referencia,
+      idioma: "en",
     )
   }
 }
@@ -160,6 +165,7 @@
   palavras-chave: (),
   rotulo-palavras-chave: "Keywords",
   referencia: none,
+  idioma: none,
 ) = {
   abstract-page(
     titulo: titulo,
@@ -167,6 +173,7 @@
     palavras-chave: palavras-chave,
     rotulo-palavras-chave: rotulo-palavras-chave,
     referencia: referencia,
+    idioma: idioma,
   )
 }
 

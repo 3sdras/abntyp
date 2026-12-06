@@ -12,16 +12,25 @@
   resumo: [Este artigo verifica os requisitos de apresentação da ABNT NBR 6022:2018, incluindo ordem dos elementos pré-textuais, sistema de chamada próprio para afiliação dos autores, tamanho uniforme menor e numeração de equações.],
   palavras-chave: ("artigo científico", [_Aedes aegypti_.]),
   resumo-en: [This article verifies the presentation requirements of ABNT NBR 6022:2018, including pre-textual elements order, distinct author affiliation callout symbols, uniform smaller font size, and equation numbering.],
-  palavras-chave-en: ("scientific article", [ABNT#footnote[Associação Brasileira de Normas Técnicas.]]),
+  palavras-chave-en: ("scientific article", "ABNT"),
   submissao: "10 de março de 2026.",
   aprovacao: datetime(year: 2026, month: 4, day: 20),
   doi: "https://doi.org/10.5555/nbr6022.2026.01",
+  arquivo-bibliografia: read("nbr6023_referencias.bib"),
+  apendices: [
+    #apendice("A", "Instrumento de coleta")
+    Texto do apêndice.
+  ],
+  anexos: [
+    #anexo("A", "Documento externo")
+    Texto do anexo.
+  ],
   agradecimentos: [Agradecemos aos revisores pelas contribuições.],
 )
 
 = Introdução
 
-Texto introdutório com nota explicativa do corpo#footnote[Primeira nota do corpo do artigo, que deve começar em 1.].
+Texto introdutório com citação @costaAbelha e nota explicativa do corpo#footnote[Primeira nota do corpo do artigo, que deve começar em 1.].
 
 #citacao-longa[
   Citação direta com mais de três linhas para verificar tamanho menor uniforme de 10 pt, recuo de 4 cm da margem esquerda e espaçamento simples conforme a NBR 6022 e a NBR 10520.
@@ -42,12 +51,3 @@ Conforme a @eq:pitagoras, a equação recebe numeração arábica entre parênte
 = Considerações finais
 
 Encerramento do artigo.
-
-#titulo-sem-num[REFERÊNCIAS]
-SILVA, Ana. *Normalização*. Goiânia: UFG, 2026.
-
-#apendice("A", "Instrumento de coleta")
-Texto do apêndice.
-
-#anexo("A", "Documento externo")
-Texto do anexo.

@@ -16,10 +16,19 @@
   [#v#final]
 }
 
+// Regras tipográficas comuns a artigos isolados (`artigo`) e em periódicos
+// (`periodical-article`): legendas em 10pt uniforme (NBR 6022:2018 6.1) e
+// equações destacadas numeradas "(1)" à direita (NBR 6022:2018 6.5).
+#let _regras-artigo(body) = {
+  show figure.caption: set text(size: 10pt)
+  set math.equation(numbering: "(1)")
+  body
+}
+
 // Bloco de resumo (NBR 6022:2018 5.1.3; NBR 6028:2021): título centralizado em
 // caixa alta e negrito, texto sem recuo seguindo o espaçamento do artigo,
 // palavras-chave separadas por "; " e finalizadas por ponto único.
-#let _bloco-resumo(rotulo, texto, rotulo-palavras, palavras) = {
+#let _bloco-resumo(rotulo, texto, rotulo-palavras, palavras, idioma: none) = {
   _exigir-paragrafo-unico(texto, funcao: "artigo (" + lower(rotulo) + ")")
   context {
     let k = abnt-fator-titulo.get()
@@ -29,6 +38,7 @@
       #text(weight: "bold", size: 12pt, upper(rotulo))
     ])
 
+    set text(lang: idioma) if idioma != none
     set par(
       leading: abnt-leading(k),
       spacing: abnt-leading(k),
@@ -107,7 +117,7 @@
   }
 
   if resumo-en != none {
-    _bloco-resumo("ABSTRACT", resumo-en, "Keywords", palavras-chave-en)
+    _bloco-resumo("ABSTRACT", resumo-en, "Keywords", palavras-chave-en, idioma: "en")
   }
 
   // Datas de submissão e aprovação (obrigatórias, 5.1.4) e identificação (5.1.5)
@@ -168,6 +178,9 @@
   submissao: none,
   aprovacao: none,
   doi: none,
+  glossario: none,
+  apendices: none,
+  anexos: none,
   agradecimentos: none,
   espacamento: "simples",
   fonte: "Times New Roman",
@@ -208,11 +221,7 @@
     numbering: none,
   )
 
-  // Legendas de ilustrações e tabelas em tamanho menor e uniforme (10pt, NBR 6022:2018 6.1)
-  show figure.caption: set text(size: 10pt)
-
-  // Equações destacadas numeradas com algarismos arábicos entre parênteses à direita (NBR 6022:2018 6.5)
-  set math.equation(numbering: "(1)")
+  show: _regras-artigo
 
   _cabecalho-artigo(
     titulo: titulo,
@@ -235,10 +244,15 @@
     body
   }
 
-  // Bibliografia automática (se arquivo .bib fornecido)
+  // Elementos pós-textuais na ordem da NBR 6022:2018 5.3:
+  // 5.3.1 Referências -> 5.3.2 Glossário -> 5.3.3 Apêndice -> 5.3.4 Anexo -> 5.3.5 Agradecimentos
   if arquivo-bibliografia != none {
     abnt-bibliography(arquivo-bibliografia, titulo: titulo-bibliografia)
   }
+
+  if glossario != none { glossario }
+  if apendices != none { apendices }
+  if anexos != none { anexos }
 
   // Agradecimentos: último elemento pós-textual
   if agradecimentos != none {
