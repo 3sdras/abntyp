@@ -59,7 +59,7 @@
   #text(size: 12pt)[Manual de Implementação]
 
   #v(1cm)
-  #text(size: 11pt)[Versão 0.7.0]
+  #text(size: 11pt)[Versão 0.8.0]
 
   #v(1fr)
   #text(size: 11pt)[Outubro 2026]
@@ -155,10 +155,10 @@ No seu documento:
 
 == Instalação como Pacote
 
-Este manual descreve a versão 0.7.0, que muda a saída e o uso em relação à 0.6.0 (ver o changelog). Para instalar:
+Este manual descreve a versão 0.8.0, que exige o Typst 0.14 e muda a saída das referências e das citações em relação à 0.7.0 (ver o changelog). Para instalar:
 
 ```typst
-#import "@preview/abntyp:0.7.0": *
+#import "@preview/abntyp:0.8.0": *
 ```
 
 = Guia Rápido
@@ -1580,7 +1580,7 @@ Com `normas-abnt(arquivo-bibliografia: read("referencias.bib"))`, a seção REFE
 - *Obra sem autoria:* a 1ª palavra do `title` em MAIÚSCULAS e `shorttitle = {Primeira palavra [...]}` para a chamada no texto (`Anteprojeto [...]`, 1987); sem `shorttitle` a chamada sai com o título inteiro.
 - *Mesmo sobrenome e ano:* o estilo desambigua por iniciais, `(Barbosa, C., 1958)`, no Typst 0.14; no 0.15 cai no sufixo `1958a`/`1958b`.
 - *Ordenação:* no Typst 0.14, nomes que começam por letra acentuada vão para depois do Z; o 0.15 ordena certo.
-- *e-localização (`eid`):* em entradas `@article`, `abnt-bibliography()` reescreve textualmente `eid =` para `type =` (neutralizando eventual `type` preexistente no artigo) para preservar zeros à esquerda (`e03304`). Só atua em entradas `@article` iniciadas no começo da linha e apenas via `abnt-bibliography()`/`referencias()`.
+- *e-localização (`eid`):* em entradas `@article`, `abnt-bibliography()` reescreve textualmente `eid =` para `type =` (neutralizando eventual `type` preexistente no artigo) para preservar zeros à esquerda (`e03304`). Só atua em entradas `@article` iniciadas no começo da linha e apenas via `abnt-bibliography()`/`referencias()`. Como a reescrita é textual, um `, type =` ou `, eid =` escrito *dentro do valor* de outro campo do mesmo `@article` (por exemplo, numa `note`) também é alterado.
 - *Sem suporte:* legislação, jurisprudência, atos administrativos e documentos de cartório (NBR 6023, 7.11) não têm campos no Typst: escreva a referência à mão. Data incerta (`[s. d.]`, `c1993`, `[197-]`) e `[S. l.: s. n.]` em fotografia, blog ou carta também não são bem tratadas.
 
 === citation.typ - Citações e Referências
@@ -3076,6 +3076,29 @@ O que o pacote ainda não faz ou faz com ressalva. Cada item remete à seção d
 - `titulo-sem-num` produz "Seção Título" em `@rótulo`, não "Seção X": não há número.
 
 = Changelog
+
+== Versão 0.8.0 (Dezembro 2026)
+
+Resultado da auditoria de conformidade com a NBR 14724:2024, a NBR 10520:2023 e a NBR 6023:2025 (que substitui a 6023:2018). Esta entrada lista o que muda na saída ou no uso, para quem atualiza da 0.7.0.
+
+*Quebras (o documento antigo pode precisar de ajuste):*
+
+- O pacote exige o Typst 0.14 (`compiler = "0.14.0"`). No 0.13 o Typst descartava o `type` do `.bib`, e as teses saíam sem "Tese (Doutorado em …)" (NBR 6023, 7.1.2).
+- `@a @b` do mesmo autor sai `(Souza, 2001; Souza, 2002)`. Para a forma da NBR 10520, 6.1.7, `(Souza, 2001, 2002)`, use `#citar-anos(<a>, <b>)`.
+
+*Referências (NBR 6023:2025):*
+
+- DOI com dois-pontos: `DOI: 10.1590/…`.
+- e-localização de artigo: `eid = {e03304}` no `.bib` sai `v. 52, e03304, 2018.`, com o zero preservado.
+- Obra sem local, editora e data sai completa: _[S. l.: s. n.]_, _[s. d.]_. Antes faltavam o ponto, o colchete de fechamento e o itálico.
+- _et al._, _S. l._, _s. n._ e _s. d._ em itálico na lista, nas chamadas e nas funções `ref-livro`, `ref-artigo` e `ref-online` (Anexo B).
+- Data provável com `date = {2020?}`: `[2020?]` na lista e na chamada.
+- Sem espaço duplo antes de _[S. l.]_; trabalho em evento sem nome do evento não gera mais `In: 2011.`; relatório não põe a instituição antes do título; obra sem data no meio de uma chamada não gera mais chamada vazia.
+- Limitações documentadas em `abnt-bibliography()`: data ausente (_[s. d.]_ é marcador, não forma da norma), ano aproximado, ordem por título de obras do mesmo autor e ano, e-localização.
+
+*Citações (NBR 10520:2023):* CSL auxiliares sincronizados (desambiguação por iniciais e letras ao misturar `@chave` e `#pag()`), `citar-anos`, `apud`/`pag`, sistema numérico, expressões latinas em itálico; `reiniciar-notas` exposto nos templates artigo, relatório, livro, projeto e periódico.
+
+*Trabalho acadêmico (NBR 14724:2024):* ilustrações (flutuação, larguras relativas, título e fonte), rodapé, frente-verso, `pagina-inicial`, errata sem número de página, sumário em espaço 1,5, travessão inquebrável.
 
 == Versão 0.7.0 (Outubro 2026)
 

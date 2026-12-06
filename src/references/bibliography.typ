@@ -64,6 +64,8 @@
 ///   por reescrita textual do `.bib` dentro de `abnt-bibliography()` (atua em
 ///   entradas `@article` iniciadas no começo da linha e não se aplica se
 ///   `abnt.csl` for chamado diretamente via `bibliography()`)
+///   Por ser textual, `, type =` ou `, eid =` escrito DENTRO do valor de outro
+///   campo do mesmo `@article` (ex.: numa `note`) também é reescrito
 #let abnt-bibliography(arquivo, titulo: "REFERÊNCIAS", completa: false) = {
   // Título da seção de referências
   heading(level: 1, numbering: none, titulo)
