@@ -279,11 +279,8 @@ def test_nbr6023_referencias(tmpdir):
         }
         for tok in ("et", "al", "S.", "l.:", "s.", "n.", "l."):
             assert tok in italic_words, f"A2/A5 falhou: '{tok}' não está em itálico ({italic_words})"
-        # A3: desempate por título ordena Abelha antes de Zebra na lista (9.1)
-        # (As letras a/b em chamadas separadas seguem ordem de aparição — bug R17 do hayagriva)
-        idx_abelha = full_text.index("COSTA, Davi. Abelha.")
-        idx_zebra = full_text.index("COSTA, Davi. Zebra.")
-        assert idx_abelha < idx_zebra, "A3: Abelha deve vir antes de Zebra"
+        # A3 / 10520 6.1.6: letras na lista seguem ordem consistente (2010a antes de 2010b)
+        assert full_text.index("2010a.") < full_text.index("2010b."), f"A3/6.1.6: 2010a deve preceder 2010b na lista:\n{full_text}"
         # A4: date = {2020?} gera [2020?] na chamada e na lista
         assert "(Mendes, [2020?])" in full_text, f"A4 chamada falhou:\n{full_text}"
         assert "Goiânia: UFG, [2020?]." in full_text, f"A4 lista falhou:\n{full_text}"

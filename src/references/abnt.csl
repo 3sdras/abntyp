@@ -587,7 +587,6 @@
     <sort>
       <key macro="author"/>
       <key macro="issued-year"/>
-      <key macro="title"/>
     </sort>
     <layout prefix="(" suffix=")" delimiter="; ">
       <group delimiter=", ">
@@ -601,7 +600,6 @@
     <sort>
       <key macro="author"/>
       <key variable="issued"/>
-      <key macro="title"/>
     </sort>
     <layout>
       <choose>
