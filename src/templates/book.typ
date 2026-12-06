@@ -876,7 +876,7 @@
 /// com o mesmo tipo da secao primaria e entradas destacadas por nivel.
 #let book-toc(
   titulo: "SUMÁRIO",
-  profundidade: 3,
+  profundidade: 5,
 ) = {
   _abre-impar()
   pagebreak(weak: true)

@@ -10,7 +10,7 @@
   let k = abnt-fator-titulo.get()
   let vao = 2 * k * 1.15em - (abnt-top-edge - abnt-bottom-edge)
   block(sticky: true, above: 0pt, below: vao, width: 100%, align(center)[
-    #text(weight: "bold", size: 12pt, texto)
+    #text(weight: "bold", size: 12pt, upper(texto))
   ])
 }
 
@@ -21,18 +21,22 @@
 // `profundidade`: só os indicativos até esse nível entram no cálculo da coluna.
 // `espacamento`: `auto` (herda o fator do documento: 1,5 em TCC, simples em relatório),
 //   `"1.5"` ou `"simples"`.
-#let _abnt-outline-rules(body, profundidade: none, espacamento: auto) = context {
-  let indicativos = query(heading).filter(t => (
+#let _abnt-outline-rules(body, profundidade: 5, espacamento: auto) = context {
+  let indicativos = query(heading.where(outlined: true)).filter(t => (
     t.numbering != none and (profundidade == none or t.level <= profundidade)
   ))
-  let largura = calc.max(0pt, ..indicativos.map(t => measure(text(weight: "bold")[
-    #numbering(t.numbering, ..counter(heading).at(t.location()))#h(0.25em)
-  ]).width))
+  let larguras = indicativos.map(t => {
+    let ind = numbering(t.numbering, ..counter(heading).at(t.location()))
+    if ind != none and ind != "" {
+      measure(text(weight: "bold", ind)).width
+    } else { 0pt }
+  })
+  let largura = calc.max(0pt, ..larguras)
 
   let fator = if espacamento == auto { abnt-fator-titulo.get() }
     else if espacamento == "simples" { 1 }
     else { 1.5 }
-  set par(leading: abnt-leading(fator), spacing: abnt-leading(fator))
+  set par(leading: abnt-leading(fator), spacing: abnt-leading(fator), justify: false)
 
   show outline.entry: it => {
     let el = it.element
@@ -58,6 +62,7 @@
         below: esp-entrada,
         link(el.location(), grid(
           columns: (largura, 1fr),
+          column-gutter: if largura > 0pt { 0.4em } else { 0pt },
           estilo(it.prefix()),
           [
             #estilo(if n in (1, 2) { upper(it.body()) } else { it.body() })
@@ -90,21 +95,23 @@
   // Título
   _titulo-pre("SUMÁRIO")
 
-  show: _abnt-outline-rules.with(espacamento: espacamento)
+  show: _abnt-outline-rules.with(profundidade: 5, espacamento: espacamento)
 
   outline(
     title: none,
     target: selector(heading).or(figure.where(kind: "parte")),
+    depth: 5,
     indent: 0pt,
   )
 }
 
 /// Sumário customizado com mais controle
+/// - profundidade: níveis exibidos no sumário (padrão `5`, até a seção quinária da NBR 6024)
 /// - espacamento: `auto` (herda o espaçamento do documento: 1,5 no trabalho
 ///   acadêmico pela NBR 14724:2024 5.2; simples no relatório), `"1.5"` ou `"simples"`
 #let sumario(
   titulo: "SUMÁRIO",
-  profundidade: 3,
+  profundidade: 5,
   espacamento: auto,
 ) = {
   abre-anverso()

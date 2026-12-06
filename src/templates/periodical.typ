@@ -402,7 +402,7 @@
   titulo: "SUMÁRIO",
 ) = {
   align(center)[
-    #text(weight: "bold", size: 12pt, titulo)
+    #text(weight: "bold", size: 12pt, upper(titulo))
   ]
 
   v(1.5em)

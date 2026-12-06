@@ -632,29 +632,50 @@
   pagebreak(weak: true)
 }
 
-/// Resumo para Relatório Técnico conforme NBR 6028
+/// Resumo para Relatório Técnico conforme NBR 6028:2021
 /// As palavras-chave saem separadas por "; " e finalizadas por ponto (NBR 6028
 /// 4.1.7). O espaçamento é o do documento (`espacamento` de `relatorio()`).
-#let resumo-relatorio(conteudo, palavras-chave: ()) = {
+#let resumo-relatorio(conteudo, palavras-chave: (), referencia: none) = {
   abre-anverso()
-  align(center)[
-    #text(weight: "bold", size: 12pt, "RESUMO")
-  ]
 
-  v(1.5em)
+  context {
+    let k = abnt-fator-titulo.get()
+    let vao = 2 * k * 1.15em - (abnt-top-edge - abnt-bottom-edge)
 
-  set par(
-    first-line-indent: 0pt,
-    justify: true,
-  )
+    block(sticky: true, above: 0pt, below: vao, width: 100%, align(center)[
+      #text(weight: "bold", size: 12pt, "RESUMO")
+    ])
 
-  conteudo
+    if referencia != none {
+      block(above: 0pt, below: vao, width: 100%)[
+        #set par(
+          leading: abnt-leading(1),
+          spacing: abnt-leading(1),
+          first-line-indent: 0pt,
+          justify: false,
+        )
+        #referencia
+      ]
+    }
 
-  v(1.5em)
+    set par(
+      leading: abnt-leading(k),
+      spacing: abnt-leading(k),
+      first-line-indent: 0pt,
+      justify: true,
+    )
 
-  let kw = _lista(palavras-chave).flatten()
-  if kw.len() > 0 {
-    [*Palavras-chave:* #kw.join("; "). ]
+    conteudo
+
+    let kw = _lista(palavras-chave).flatten()
+    if kw.len() > 0 {
+      let texto-kw = kw.join("; ")
+      let final = if type(texto-kw) == str and texto-kw.ends-with(".") { "" } else { "." }
+      block(above: vao, below: 0pt, width: 100%)[
+        #set par(first-line-indent: 0pt)
+        *Palavras-chave:* #texto-kw#final
+      ]
+    }
   }
 
   pagebreak(weak: true)

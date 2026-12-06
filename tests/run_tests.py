@@ -306,6 +306,135 @@ def test_nbr6023_referencias(tmpdir):
 
     print("  [OK] nbr6023_referencias.typ")
 
+def test_nbr6024_6027_6028(tmpdir):
+    pdf_path = os.path.join(tmpdir, "nbr6024_6027_6028.pdf")
+    compile_typ(os.path.join(TESTS_DIR, "nbr6024_6027_6028.typ"), pdf_path)
+
+    def lines_with_font(page, min_top=75):
+        words = [w for w in page.extract_words(extra_attrs=["fontname", "size"]) if w["top"] >= min_top]
+        by_y = {}
+        for w in words:
+            by_y.setdefault(round(w["top"], 1), []).append(w)
+        out = []
+        for y in sorted(by_y):
+            lw = sorted(by_y[y], key=lambda x: x["x0"])
+            out.append({
+                "top": y,
+                "x0": lw[0]["x0"],
+                "w1_x0": lw[1]["x0"] if len(lw) > 1 else None,
+                "x1": lw[-1]["x1"],
+                "font": lw[0]["fontname"],
+                "words": lw,
+                "text": " ".join(x["text"] for x in lw),
+            })
+        return out
+
+    with pdfplumber.open(pdf_path) as pdf:
+        # --- NBR 6028:2021 (P1: RESUMO com referência + P2: RESUMEN) ---
+        p_res = pdf.pages[0]
+        rl = lines_with_font(p_res)
+        # Título centralizado na área útil (3.0cm..19.0cm -> centro = 11.0cm = 311.8pt)
+        assert rl[0]["text"] == "RESUMO" and approx((rl[0]["x0"] + rl[0]["x1"]) / 2, 311.8, 1.0), f"6028 título: {rl[0]}"
+        # Referência logo após título (41.4pt), em espaço simples (13.8pt) e alinhada à esquerda (85.0pt)
+        assert approx(rl[1]["top"] - rl[0]["top"], 41.4, 0.5), f"6028 vão título-ref={rl[1]['top'] - rl[0]['top']:.2f}pt"
+        assert approx(rl[1]["x0"], 85.0, 0.5), f"6028 ref x0={rl[1]['x0']:.1f}"
+        assert approx(rl[2]["top"] - rl[1]["top"], 13.8, 0.5), f"6028 ref espaço simples={rl[2]['top'] - rl[1]['top']:.2f}pt"
+        # Corpo do resumo após vão 41.4pt, sem recuo de 1ª linha, passo 20.7pt (1,5)
+        idx_body = next(i for i, l in enumerate(rl) if l["text"].startswith("Este resumo"))
+        assert approx(rl[idx_body]["top"] - rl[idx_body - 1]["top"], 41.4, 0.5), "6028 vão ref-corpo != 41.4pt"
+        assert approx(rl[idx_body]["x0"], 85.0, 0.5), "6028 corpo sem recuo"
+        assert approx(rl[idx_body + 1]["top"] - rl[idx_body]["top"], 20.7, 0.5), "6028 corpo passo != 20.7pt"
+        # Palavras-chave após vão 41.4pt, separadas por '; ' e terminadas por '.'
+        idx_kw = next(i for i, l in enumerate(rl) if l["text"].startswith("Palavras-chave:"))
+        assert approx(rl[idx_kw]["top"] - rl[idx_kw - 1]["top"], 41.4, 0.5), f"6028 vão palavras-chave={rl[idx_kw]['top'] - rl[idx_kw - 1]['top']:.2f}pt"
+        assert rl[idx_kw]["text"].replace(" ;", ";") == "Palavras-chave: auditoria; conformidade; Aedes aegypti; ABNT.", f"6028 kw={rl[idx_kw]['text']}"
+
+        # P2: foreign-abstract("Resumen") -> RESUMEN maiúsculo centralizado, sem ponto duplo
+        p_es = pdf.pages[1]
+        esl = lines_with_font(p_es)
+        assert esl[0]["text"] == "RESUMEN" and approx((esl[0]["x0"] + esl[0]["x1"]) / 2, 311.8, 1.0), f"6028 RESUMEN: {esl[0]}"
+        assert esl[-1]["text"].endswith("normas.") and not esl[-1]["text"].endswith(".."), f"6028 ponto duplo: {esl[-1]['text']}"
+
+        # --- NBR 6027:2012 (P3: SUMÁRIO) ---
+        p_sum = pdf.pages[2]
+        sl = lines_with_font(p_sum)
+        # 6.1: título "SUMÁRIO" em caixa alta centralizado com destaque de seção primária
+        assert sl[0]["text"] == "SUMÁRIO" and "Bold" in sl[0]["font"], f"6027 6.1 título: {sl[0]}"
+        assert approx((sl[0]["x0"] + sl[0]["x1"]) / 2, 311.8, 1.0), f"6027 6.1 centro: {sl[0]}"
+        # 5.7: hyperlinks presentes nas entradas (5 seções + 3 pós-textuais = 8)
+        assert len(p_sum.annots) >= 8, f"6027 5.7 hyperlinks={len(p_sum.annots)} < 8"
+        sum_txt = "\n".join(l["text"] for l in sl)
+        # 3.4 / 6024 4.1 b: todos os 5 níveis no sumário padrão; nível 6 e pré-textuais fora (6.3)
+        for ind in ("1 SEÇÃO PRIMÁRIA", "1.1 SEÇÃO SECUNDÁRIA", "1.1.1 Seção terciária", "1.1.1.1 Seção quaternária", "1.1.1.1.1 Seção quinária"):
+            assert ind in sum_txt, f"6027 faltou entrada '{ind}' no sumário:\n{sum_txt}"
+        assert "sexto nível" not in sum_txt, "6027/6024: nível 6 não deve constar no sumário padrão"
+        assert "RESUMO" not in sum_txt and "RESUMEN" not in sum_txt, "6027 6.3: pré-textuais não podem constar no sumário"
+        # 5.1 & 5.2: indicativos na margem esquerda (85.0pt); títulos e pós-textuais alinhados na mesma coluna
+        ind_lines = [l for l in sl[1:] if l["words"][0]["text"][0].isdigit()]
+        assert len(ind_lines) == 5, f"Esperadas 5 linhas com indicativo, achei {len(ind_lines)}"
+        title_col_x0 = ind_lines[0]["w1_x0"]
+        for l in ind_lines:
+            assert approx(l["x0"], 85.0, 0.5), f"6027 5.1 indicativo fora da margem: {l['text']} x0={l['x0']}"
+            assert approx(l["w1_x0"], title_col_x0, 0.5), f"6027 5.2 título desalinhado: {l['text']} w1={l['w1_x0']} != {title_col_x0}"
+        for post in ("REFERÊNCIAS", "APÊNDICE A", "ANEXO A"):
+            pl = next(l for l in sl if l["text"].startswith(post))
+            assert approx(pl["x0"], title_col_x0, 0.5), f"6027 5.2 pós-textual desalinhado: {pl['text']} x0={pl['x0']} != {title_col_x0}"
+        # 6.2: destaque tipográfico espelha seções (1=bold, 2=regular, 3=bold, 4=regular, 5=italic)
+        assert "Bold" in ind_lines[0]["font"]
+        assert "Bold" not in ind_lines[1]["font"] and "Italic" not in ind_lines[1]["font"]
+        assert "Bold" in ind_lines[2]["font"]
+        assert "Bold" not in ind_lines[3]["font"] and "Italic" not in ind_lines[3]["font"]
+        assert "Italic" in ind_lines[4]["font"]
+
+        # --- NBR 6024:2012 (Seções 1..5, nível 6, alíneas, subalíneas, títulos sem número) ---
+        all_lines = []
+        for p in pdf.pages[3:]:
+            all_lines.extend(lines_with_font(p))
+
+        # 4.1 c, i: títulos multilinha alinhados à esquerda (não justificados) e 2ª linha sob 1ª letra do título
+        for prefix in ("1 SEÇÃO PRIMÁRIA", "1.1 SEÇÃO SECUNDÁRIA", "1.1.1 Seção terciária", "1.1.1.1 Seção quaternária", "1.1.1.1.1 Seção quinária"):
+            idx = next(i for i, l in enumerate(all_lines) if l["text"].startswith(prefix))
+            l1, l2 = all_lines[idx], all_lines[idx + 1]
+            assert l1["x1"] < 538.0, f"6024 4.1 c: título justificado em vez de alinhado à esquerda: {l1['text']} (x1={l1['x1']})"
+            assert approx(l2["x0"], l1["w1_x0"], 0.6), f"6024 4.1 i: 2ª linha ({l2['x0']}) != 1ª letra do título ({l1['w1_x0']}) em '{prefix}'"
+
+        # 4.1 b: nível 6 sem indicativo numérico
+        l6 = next(l for l in all_lines if "Seção de sexto nível" in l["text"])
+        assert l6["text"].startswith("Seção de sexto nível"), f"6024 4.1 b: nível 6 recebeu numeração: {l6['text']}"
+
+        # 4.2 c, d, g: alíneas a)..z), aa), bb), recuo da margem esquerda, 2ª linha sob 1ª letra
+        idx_a = next(i for i, l in enumerate(all_lines) if l["text"].startswith("a) primeira alínea"))
+        la1, la2 = all_lines[idx_a], all_lines[idx_a + 1]
+        assert la1["x0"] > 95.0, f"6024 4.2 d: alínea sem recuo (x0={la1['x0']})"
+        assert approx(la2["x0"], la1["w1_x0"], 0.6), f"6024 4.2 g: 2ª linha da alínea ({la2['x0']}) != texto ({la1['w1_x0']})"
+        all_txt = "\n".join(l["text"] for l in all_lines)
+        assert "z) vigésima sexta;" in all_txt and "aa) vigésima sétima;" in all_txt and "bb) vigésima oitava." in all_txt, \
+            "6024 4.2 c: alíneas após z) devem usar letras dobradas (aa), bb))"
+
+        # 4.3 a, b, d: subalíneas com travessão (U+2014), recuo em relação à alínea, 2ª linha alinhada
+        idx_sa = next(i for i, l in enumerate(all_lines) if "primeira subalínea aninhada" in l["text"])
+        sa1, sa2 = all_lines[idx_sa], all_lines[idx_sa + 1]
+        assert sa1["text"].startswith("\u2014 "), f"6024 4.3 a: subalínea deve começar com travessão U+2014, veio {repr(sa1['text'][:3])}"
+        assert sa1["x0"] > la1["x0"] + 10.0, f"6024 4.3 b: subalínea ({sa1['x0']}) sem recuo em relação à alínea ({la1['x0']})"
+        assert approx(sa2["x0"], sa1["w1_x0"], 0.6), f"6024 4.3 d: 2ª linha da subalínea ({sa2['x0']}) != texto ({sa1['w1_x0']})"
+
+        # Função auxiliar #subalineas também usa U+2014
+        sa_fn = next(l for l in all_lines if "subalínea via função auxiliar" in l["text"])
+        assert sa_fn["text"].startswith("\u2014 "), f"6024 4.3 a (#subalineas): esperado U+2014, veio {repr(sa_fn['text'][:3])}"
+
+        # NBR 6028 4.2: resenha com título centralizado, referência em espaço simples e autor à direita
+        l_resenha = next(l for l in all_lines if l["text"] == "RESENHA")
+        assert approx((l_resenha["x0"] + l_resenha["x1"]) / 2, 311.8, 1.0), f"6028 4.2 RESENHA não centralizado: {l_resenha}"
+        l_autor_res = next(l for l in all_lines if l["text"] == "Maria Oliveira")
+        assert approx(l_autor_res["x1"], 538.6, 1.0), f"6028 4.2 autor da resenha não alinhado à direita: {l_autor_res}"
+
+        # 4.1 h: títulos pós-textuais sem indicativo efetivamente centralizados (não encostados em 85pt)
+        for titulo in ("REFERÊNCIAS", "APÊNDICE A — QUESTIONÁRIO", "ANEXO A — DOCUMENTO"):
+            tl = next(l for l in all_lines if l["text"] == titulo)
+            assert approx((tl["x0"] + tl["x1"]) / 2, 311.8, 1.5), f"6024 4.1 h: '{titulo}' não centralizado (x0={tl['x0']}, x1={tl['x1']})"
+
+    print("  [OK] nbr6024_6027_6028.typ")
+
 def test_examples(tmpdir):
     ex_dir = os.path.join(ROOT, "examples")
     for name in sorted(os.listdir(ex_dir)):
@@ -322,6 +451,7 @@ def main():
         test_nbr10520_autordata(tmpdir)
         test_nbr10520_numerico(tmpdir)
         test_nbr6023_referencias(tmpdir)
+        test_nbr6024_6027_6028(tmpdir)
         test_examples(tmpdir)
     print("\nTodos os testes passaram.")
 

@@ -6,19 +6,29 @@
 #import "spacing.typ": abnt-leading, abnt-top-edge, abnt-bottom-edge
 #import "page.typ": abnt-fator-titulo
 
+// Numeração progressiva limitada à seção quinária (NBR 6024:2012 4.1 b).
+#let _numeracao-secoes(..nums) = {
+  let n = nums.pos()
+  if n.len() <= 5 { n.map(str).join(".") }
+}
+
 // Indicativo + título; da 2ª linha em diante o título fica sob a primeira letra do
-// título (NBR 6024 4.1 j; NBR 14724 5.2.2). Sem indicativo, só o título. Parágrafo com
-// recuo deslocado (e não grid) para manter o vão vertical entre título e texto.
-// `h(0.25em)` corresponde a um espaço de caractere fixo (não estica em linha justificada).
+// título (NBR 6024:2012 4.1 c, i; NBR 14724 5.2.2). Sem indicativo, só o título.
+// Usa espaço inquebrável (`sym.space.nobreak`) e `justify: false` para alinhamento
+// à esquerda sem esticar o espaço e preservando separação na extração de texto do PDF.
 #let _abnt-titulo(it, caixa-alta: false) = {
   let corpo = if caixa-alta { upper(it.body) } else { it.body }
   if it.numbering != none {
     context {
       let indicativo = counter(heading).display()
-      let largura = measure(indicativo + h(0.25em)).width
-      par(hanging-indent: largura)[#indicativo#h(0.25em)#corpo]
+      if indicativo != none and indicativo != "" {
+        let largura = measure(indicativo + sym.space.nobreak).width
+        par(hanging-indent: largura, justify: false)[#indicativo#sym.space.nobreak#corpo]
+      } else {
+        par(justify: false, corpo)
+      }
     }
-  } else { corpo }
+  } else { par(justify: false, corpo) }
 }
 
 // Um espaço em branco entre título e texto com fator `k` (1,5 na NBR 14724 5.2.2;
@@ -27,8 +37,9 @@
 #let _vao(k) = 2 * k * 1.15em - (abnt-top-edge - abnt-bottom-edge)
 
 // O `heading` nativo é `sticky` (não fica sozinho no pé da página), mas as regras abaixo o
-// substituem; este bloco devolve a propriedade com o vão calibrado pelo fator `k`.
-#let _titulo-sticky(body, k: 1.5) = text(size: 12pt, block(sticky: true, above: _vao(k), below: _vao(k), body))
+// substituem; este bloco devolve a propriedade com `width: 100%` (para centralizar
+// títulos sem indicativo na largura útil da página, NBR 6024 4.1 h) e vão calibrado.
+#let _titulo-sticky(body, k: 1.5) = text(size: 12pt, block(sticky: true, width: 100%, above: _vao(k), below: _vao(k), body))
 
 /// Aplica toda a configuração padrão ABNT ao documento.
 ///
@@ -115,8 +126,9 @@
   set enum(indent: 2em, body-indent: 0.5em, full: true, numbering: numeracao-enum(enumeracao))
   set terms(indent: 0em, hanging-indent: 2em, separator: [: ])
 
-  // Headings conforme NBR 6024:2012
-  set heading(numbering: headings-numeracao)
+  // Headings conforme NBR 6024:2012 (numeração limitada até a seção quinária)
+  let num-secoes = if headings-numeracao == "1.1" { _numeracao-secoes } else { headings-numeracao }
+  set heading(numbering: num-secoes)
   show heading: set heading(supplement: "Seção")
   show heading.where(level: 1): set heading(supplement: suplemento-nivel1)
 
@@ -151,6 +163,13 @@
   // Seção quinária (nível 5): Minúsculas, itálico
   show heading.where(level: 5): it => {
     _titulo-sticky(text(weight: "regular", style: "italic", size: 12pt, _abnt-titulo(it, caixa-alta: false)), k: fator-titulo)
+  }
+
+  // Além da quinária (nível > 5): sem numeração progressiva (NBR 6024:2012 4.1 b)
+  show heading: it => {
+    if it.level > 5 {
+      _titulo-sticky(text(weight: "regular", style: "italic", size: 12pt, _abnt-titulo(it, caixa-alta: false)), k: fator-titulo)
+    } else { it }
   }
 
   // Links externos (URLs) visíveis como links: sublinhados, e coloridos se pedido.
@@ -217,7 +236,7 @@
   show figure.where(kind: table): set block(breakable: true)
 
   // Exclusão de indentação em containers que não devem ser indentados
-  show heading: set par(first-line-indent: 0pt)
+  show heading: set par(first-line-indent: 0pt, justify: false)
   show figure: set par(first-line-indent: 0pt)
   show raw.where(block: true): set par(first-line-indent: 0pt)
   show outline: set par(first-line-indent: 0pt)

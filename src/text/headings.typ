@@ -7,20 +7,28 @@
 /// Aplica formatação de headings ABNT (NBR 6024:2012 e NBR 14724:2024 5.2.2, 5.2.3)
 #let with-abnt-headings(body) = {
   let _vao-15 = 2 * 1.5 * 1.15em - (abnt-top-edge - abnt-bottom-edge)
+  let _num-secoes(..nums) = {
+    let n = nums.pos()
+    if n.len() <= 5 { n.map(str).join(".") }
+  }
   let _titulo(it, caixa-alta: false) = {
     let corpo = if caixa-alta { upper(it.body) } else { it.body }
     if it.numbering != none {
       context {
         let indicativo = counter(heading).display()
-        let largura = measure(indicativo + h(0.25em)).width
-        par(hanging-indent: largura)[#indicativo#h(0.25em)#corpo]
+        if indicativo != none and indicativo != "" {
+          let largura = measure(indicativo + sym.space.nobreak).width
+          par(hanging-indent: largura, justify: false)[#indicativo#sym.space.nobreak#corpo]
+        } else {
+          par(justify: false, corpo)
+        }
       }
-    } else { corpo }
+    } else { par(justify: false, corpo) }
   }
-  let _sticky(b) = text(size: 12pt, block(sticky: true, above: _vao-15, below: _vao-15, b))
+  let _sticky(b) = text(size: 12pt, block(sticky: true, width: 100%, above: _vao-15, below: _vao-15, b))
 
-  set heading(numbering: "1.1")
-  show heading: set par(first-line-indent: 0pt)
+  set heading(numbering: _num-secoes)
+  show heading: set par(first-line-indent: 0pt, justify: false)
 
   show heading.where(level: 1): it => {
     pagebreak(weak: true)
@@ -42,6 +50,12 @@
 
   show heading.where(level: 5): it => {
     _sticky(text(weight: "regular", style: "italic", size: 12pt, _titulo(it, caixa-alta: false)))
+  }
+
+  show heading: it => {
+    if it.level > 5 {
+      _sticky(text(weight: "regular", style: "italic", size: 12pt, _titulo(it, caixa-alta: false)))
+    } else { it }
   }
 
   body
@@ -123,13 +137,13 @@
 /// Já é o padrão de `normas-abnt`; use esta função para forçar o formato
 /// em um trecho (ex.: documento sem `normas-abnt`, ou com `enumeracao: "latex"`).
 #let alineas(body) = {
-  set enum(full: true, numbering: numeracao-enum("abnt"))
+  set enum(indent: 2em, body-indent: 0.5em, full: true, numbering: numeracao-enum("abnt"))
   body
 }
 
-/// Subalíneas (NBR 6024): itens `-` com travessão.
+/// Subalíneas (NBR 6024:2012 4.3): itens `-` com travessão (`—`).
 #let subalineas(body) = {
-  set list(marker: [--])
+  set list(indent: 2em, body-indent: 0.5em, marker: [---])
   body
 }
 
