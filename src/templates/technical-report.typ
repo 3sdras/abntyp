@@ -197,8 +197,9 @@
   set page(margin: abnt-margens(frente-verso))
   set page(header: abnt-numero-pagina(paginacao: paginacao, frente-verso: frente-verso))
 
-  // Frente-verso: os elementos pré-textuais consultam este estado (abre-anverso)
+  // Frente-verso e página inicial: os elementos pré-textuais consultam estes estados
   abnt-frente-verso.update(frente-verso)
+  if pagina-inicial != none { abnt-pagina-inicial.update(pagina-inicial) }
 
   // Dados que report-cover e report-title-page usam como padrão
   _relatorio-dados.update((
@@ -378,6 +379,7 @@
 ) = {
   set page(numbering: none)
   abre-anverso()
+  if pagina-inicial != none { abnt-pagina-inicial.update(pagina-inicial) }
   marcar-folha-rosto()
   set align(center)
 
@@ -394,10 +396,6 @@
     let autores = _lista(_ou(autores, d, "autores"))
     let local = _ou(local, d, "local")
     let ano = _ou(ano, d, "ano")
-    let pagina-inicial = _ou(pagina-inicial, d, "pagina-inicial")
-
-    // Continuação da numeração de um volume anterior
-    if pagina-inicial != none { counter(page).update(pagina-inicial) }
 
     // Instituicao
     if instituicao != none {
@@ -555,13 +553,17 @@
   itens: (),
 ) = {
   if itens.len() == 0 { return }
-  let vao = 2 * 1.5 * 1.15em - (abnt-top-edge - abnt-bottom-edge)
   abre-anverso()
+  [#box(width: 0pt, height: 0pt) <abnt-nao-numerada>]
   context _errata-pag.update(counter(page).get().first())
 
-  block(sticky: true, above: 0pt, below: vao, width: 100%, align(center)[
-    #text(weight: "bold", size: 12pt, "ERRATA")
-  ])
+  context {
+    let k = abnt-fator-titulo.get()
+    let vao = 2 * k * 1.15em - (abnt-top-edge - abnt-bottom-edge)
+    block(sticky: true, above: 0pt, below: vao, width: 100%, align(center)[
+      #text(weight: "bold", size: 12pt, "ERRATA")
+    ])
+  }
 
   // Referencia da publicacao (espaço simples e alinhada à esquerda: NBR 14724 5.2 / NBR 6023 6.3)
   if referencia != none {
@@ -596,19 +598,22 @@
     }
   )
 
-  // Avança para a próxima folha (ou próximo anverso em frente-verso) e restaura a
-  // contagem de páginas para que a errata não desloque a paginação do trabalho.
+  // Ajusta o contador ANTES da quebra de página para que o cabeçalho da página
+  // seguinte já leia o número correto (inclusive em `paginacao: "todas"`).
+  // Em frente-verso, se a errata termina em anverso (ímpar), o verso em branco
+  // também sai da contagem.
+  context {
+    let p = _errata-pag.get()
+    let extra = if abnt-frente-verso.get() and calc.odd(here().page()) { 1 } else { 0 }
+    if p != none {
+      counter(page).update(p - 1 - extra)
+    }
+  }
   context {
     if abnt-frente-verso.get() {
       pagebreak(weak: true, to: "odd")
     } else {
       pagebreak(weak: true)
-    }
-  }
-  context {
-    let p = _errata-pag.get()
-    if p != none {
-      counter(page).update(p)
     }
   }
 }

@@ -1,19 +1,27 @@
 // Sumário conforme NBR 6027:2012
 
-#import "../core/page.typ": abre-anverso
+#import "../core/page.typ": abre-anverso, abnt-fator-titulo
 #import "../core/spacing.typ": abnt-leading, abnt-top-edge, abnt-bottom-edge
 #import "../core/sorting.typ": sort-key
 
-// Vão exato de 1 espaço de 1,5 entre título pré-textual e conteúdo (41,4pt em 12pt)
-#let _vao-titulo-pre = 2 * 1.5 * 1.15em - (abnt-top-edge - abnt-bottom-edge)
+// Título pré-textual centralizado com vão calibrado pelo fator do documento
+// (41,4pt em 1,5; 27,6pt em espaço simples).
+#let _titulo-pre(texto) = context {
+  let k = abnt-fator-titulo.get()
+  let vao = 2 * k * 1.15em - (abnt-top-edge - abnt-bottom-edge)
+  block(sticky: true, above: 0pt, below: vao, width: 100%, align(center)[
+    #text(weight: "bold", size: 12pt, texto)
+  ])
+}
 
 // Show rules para formatar entradas do sumário conforme NBR 6027/6024 e NBR 14724 5.2.
 // Compartilhado entre abnt-outline() e sumario().
 // Indicativos alinhados à esquerda; os títulos (inclusive os sem indicativo, como
 // REFERÊNCIAS) começam todos na margem do título do indicativo mais extenso (6027 5.1 e 5.2).
 // `profundidade`: só os indicativos até esse nível entram no cálculo da coluna.
-// `espacamento`: "1.5" (padrão conforme NBR 14724:2024 5.2) ou "simples".
-#let _abnt-outline-rules(body, profundidade: none, espacamento: "1.5") = context {
+// `espacamento`: `auto` (herda o fator do documento: 1,5 em TCC, simples em relatório),
+//   `"1.5"` ou `"simples"`.
+#let _abnt-outline-rules(body, profundidade: none, espacamento: auto) = context {
   let indicativos = query(heading).filter(t => (
     t.numbering != none and (profundidade == none or t.level <= profundidade)
   ))
@@ -21,9 +29,9 @@
     #numbering(t.numbering, ..counter(heading).at(t.location()))#h(0.25em)
   ]).width))
 
-  // Espaçamento 1,5 por padrão (NBR 14724:2024 5.2: sumário não é exceção);
-  // "simples" disponível como opção para sumários extensos.
-  let fator = if espacamento == "simples" { 1 } else { 1.5 }
+  let fator = if espacamento == auto { abnt-fator-titulo.get() }
+    else if espacamento == "simples" { 1 }
+    else { 1.5 }
   set par(leading: abnt-leading(fator), spacing: abnt-leading(fator))
 
   show outline.entry: it => {
@@ -76,13 +84,11 @@
 /// - Indicativos de seção alinhados à esquerda
 /// - Entradas espelham a formatação dos headings (NBR 6027/6024)
 /// - Páginas ligadas por linha pontilhada
-#let abnt-outline(espacamento: "1.5") = {
+#let abnt-outline(espacamento: auto) = {
   abre-anverso()
 
   // Título
-  block(sticky: true, above: 0pt, below: _vao-titulo-pre, width: 100%, align(center)[
-    #text(weight: "bold", size: 12pt, "SUMÁRIO")
-  ])
+  _titulo-pre("SUMÁRIO")
 
   show: _abnt-outline-rules.with(espacamento: espacamento)
 
@@ -94,17 +100,16 @@
 }
 
 /// Sumário customizado com mais controle
-/// - espacamento: "1.5" (padrão, NBR 14724:2024 5.2) ou "simples"
+/// - espacamento: `auto` (herda o espaçamento do documento: 1,5 no trabalho
+///   acadêmico pela NBR 14724:2024 5.2; simples no relatório), `"1.5"` ou `"simples"`
 #let sumario(
   titulo: "SUMÁRIO",
   profundidade: 3,
-  espacamento: "1.5",
+  espacamento: auto,
 ) = {
   abre-anverso()
 
-  block(sticky: true, above: 0pt, below: _vao-titulo-pre, width: 100%, align(center)[
-    #text(weight: "bold", size: 12pt, titulo)
-  ])
+  _titulo-pre(titulo)
 
   show: _abnt-outline-rules.with(profundidade: profundidade, espacamento: espacamento)
 
@@ -147,9 +152,7 @@
     if alvo != none and query(alvo).len() > 0 {
       abre-anverso()
 
-      block(sticky: true, above: 0pt, below: _vao-titulo-pre, width: 100%, align(center)[
-        #text(weight: "bold", size: 12pt, titulo)
-      ])
+      _titulo-pre(titulo)
 
       show: _abnt-lista-rules
       outline(
@@ -170,9 +173,7 @@
   context if query(alvo).len() > 0 {
     abre-anverso()
 
-    block(sticky: true, above: 0pt, below: _vao-titulo-pre, width: 100%, align(center)[
-      #text(weight: "bold", size: 12pt, "LISTA DE TABELAS")
-    ])
+    _titulo-pre("LISTA DE TABELAS")
 
     show: _abnt-lista-rules
     outline(
@@ -192,9 +193,7 @@
   context if query(alvo).len() > 0 {
     abre-anverso()
 
-    block(sticky: true, above: 0pt, below: _vao-titulo-pre, width: 100%, align(center)[
-      #text(weight: "bold", size: 12pt, "LISTA DE QUADROS")
-    ])
+    _titulo-pre("LISTA DE QUADROS")
 
     show: _abnt-lista-rules
     outline(
@@ -217,21 +216,22 @@
 
   abre-anverso()
 
-  block(sticky: true, above: 0pt, below: _vao-titulo-pre, width: 100%, align(center)[
-    #text(weight: "bold", size: 12pt, titulo)
-  ])
+  _titulo-pre(titulo)
 
   set par(first-line-indent: 0pt)
 
-  grid(
-    columns: (auto, 1fr),
-    column-gutter: 1.5em,
-    row-gutter: abnt-leading(1.5),
-    ..itens.pairs()
-      .sorted(key: p => sort-key(p.at(0), ignore-articles: false))
-      .map(((sigla, significado)) => (sigla, significado))
-      .flatten(),
-  )
+  context {
+    let k = abnt-fator-titulo.get()
+    grid(
+      columns: (auto, 1fr),
+      column-gutter: 1.5em,
+      row-gutter: abnt-leading(k),
+      ..itens.pairs()
+        .sorted(key: p => sort-key(p.at(0), ignore-articles: false))
+        .map(((sigla, significado)) => (sigla, significado))
+        .flatten(),
+    )
+  }
 
   pagebreak()
 }
@@ -245,22 +245,23 @@
 
   abre-anverso()
 
-  block(sticky: true, above: 0pt, below: _vao-titulo-pre, width: 100%, align(center)[
-    #text(weight: "bold", size: 12pt, "LISTA DE SÍMBOLOS")
-  ])
+  _titulo-pre("LISTA DE SÍMBOLOS")
 
   set par(first-line-indent: 0pt)
 
   let pares = if type(itens) == dictionary { itens.pairs() } else { itens }
 
-  grid(
-    columns: (auto, 1fr),
-    column-gutter: 1.5em,
-    row-gutter: abnt-leading(1.5),
-    ..pares
-      .map(((simbolo, significado)) => (simbolo, significado))
-      .flatten(),
-  )
+  context {
+    let k = abnt-fator-titulo.get()
+    grid(
+      columns: (auto, 1fr),
+      column-gutter: 1.5em,
+      row-gutter: abnt-leading(k),
+      ..pares
+        .map(((simbolo, significado)) => (simbolo, significado))
+        .flatten(),
+    )
+  }
 
   pagebreak()
 }

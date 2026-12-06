@@ -89,6 +89,10 @@
 /// NBR 14724:2024 5.3).
 #let abnt-pagina-inicial = state("abnt-pagina-inicial", 1)
 
+/// Fator de espaçamento do documento para títulos e sumário (1.5 em trabalhos
+/// acadêmicos; 1 em relatórios/artigos em espaço simples).
+#let abnt-fator-titulo = state("abnt-fator-titulo", 1.5)
+
 /// Número de página automático (NBR 14724 / NBR 10719).
 /// Retorna conteúdo para usar em `header:` ou `footer:`.
 /// - paginacao: "auto" (visível a partir da primeira seção primária numerada),
@@ -113,9 +117,10 @@
     } else if textuais.len() > 0 {
       textuais.first().location().position().page
     } else { none }
-    // O verso da folha de rosto (ficha catalográfica) não é contado nem numerado (14724 5.3)
-    let fichas = query(<abnt-ficha>).map(m => m.location().position().page)
-    if primeira != none and atual >= primeira and atual >= inicio and atual not in fichas {
+    // Verso da folha de rosto (ficha catalográfica) e páginas marcadas como não
+    // numeradas (ex.: errata) não recebem número (NBR 14724 5.3, 4.2.1.2)
+    let nao-numeradas = (query(<abnt-ficha>) + query(<abnt-nao-numerada>)).map(m => m.location().position().page)
+    if primeira != none and atual >= primeira and atual >= inicio and atual not in nao-numeradas {
       let lado = if centro { center } else if frente-verso and calc.even(atual) { left } else { right }
       // Na folha de rosto (`atual == inicio`), o cabeçalho é avaliado antes de
       // `marcar-folha-rosto()` atualizar `counter(page)`: usar `abnt-pagina-inicial`.

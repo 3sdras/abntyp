@@ -4,6 +4,7 @@
 
 #import "lists.typ": numeracao-enum
 #import "spacing.typ": abnt-leading, abnt-top-edge, abnt-bottom-edge
+#import "page.typ": abnt-fator-titulo
 
 // Indicativo + título; da 2ª linha em diante o título fica sob a primeira letra do
 // título (NBR 6024 4.1 j; NBR 14724 5.2.2). Sem indicativo, só o título. Parágrafo com
@@ -64,6 +65,9 @@
   fator-titulo: 1.5,
   body,
 ) = {
+  // Guarda o fator de espaçamento para títulos pré-textuais e sumário
+  abnt-fator-titulo.update(fator-titulo)
+
   // Página A4 com margens ABNT
   set page(
     paper: "a4",
@@ -178,7 +182,7 @@
   // e em espaço simples (NBR 14724:2024 5.2, 5.8).
   // Nas ilustrações, o título acompanha a largura do `it.body` sem envolver o `figure`
   // em `layout` (preservando `placement: top / bottom / auto`).
-  set figure.caption(position: top, separator: [ — ])
+  set figure.caption(position: top, separator: [~— ])
   show figure.caption: set par(
     leading: abnt-leading(1),
     spacing: abnt-leading(1),

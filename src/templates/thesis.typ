@@ -133,11 +133,14 @@
 
 /// Página de agradecimentos
 #let agradecimentos(conteudo) = {
-  let vao = 2 * 1.5 * 1.15em - (abnt-top-edge - abnt-bottom-edge)
   abre-anverso()
-  block(sticky: true, above: 0pt, below: vao, width: 100%, align(center)[
-    #text(weight: "bold", size: 12pt, "AGRADECIMENTOS")
-  ])
+  context {
+    let k = abnt-fator-titulo.get()
+    let vao = 2 * k * 1.15em - (abnt-top-edge - abnt-bottom-edge)
+    block(sticky: true, above: 0pt, below: vao, width: 100%, align(center)[
+      #text(weight: "bold", size: 12pt, "AGRADECIMENTOS")
+    ])
+  }
   conteudo
   pagebreak()
 }
