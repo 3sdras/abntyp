@@ -10,11 +10,11 @@
   referencia: [AUTOR, Teste. *Auditoria normativa*: estudo de conformidade. Goiânia: UFG, 2026. 50 p. Disponível em: https://example.org/auditoria-completa-de-conformidade-abnt.],
 )
 
-// NBR 6028:2021 — Resumo em língua estrangeira com título em minúsculas (deve sair em caixa alta)
+// NBR 6028:2021 — Resumo em língua estrangeira com título em minúsculas e palavra-chave formatada terminando em ponto
 #foreign-abstract(
   titulo: "Resumen",
   conteudo: [Resumen de prueba en español para verificar mayúsculas del título y espaciado exacto.],
-  palavras-chave: ("auditoría", "normas."),
+  palavras-chave: ("auditoría", [_Aedes aegypti_.]),
   rotulo-palavras-chave: "Palabras clave",
 )
 
@@ -38,13 +38,13 @@ Texto da seção terciária.
 
 Texto da seção quaternária.
 
-===== Seção quinária longa para testar itálico e alinhamento sob a primeira letra da primeira palavra
+===== Seção quinária longa para testar itálico e alinhamento sob a primeira letra da primeira palavra <quinto>
 
 Texto da seção quinária.
 
-====== Seção de sexto nível que ultrapassa o limite da seção quinária
+====== Seção de sexto nível que ultrapassa o limite da seção quinária <sexto>
 
-Texto da seção de sexto nível.
+Texto da seção de sexto nível. Ver @sexto e @quinto.
 
 Os itens seguintes testam alíneas e subalíneas:
 + primeira alínea com texto longo o suficiente para quebrar em duas linhas e verificar o alinhamento sob a primeira letra do texto da própria alínea;
@@ -91,7 +91,11 @@ Os itens seguintes testam alíneas e subalíneas:
   autor: "Maria Oliveira",
 )
 
-// NBR 6024:2012 4.1 h — Títulos sem indicativo numérico (devem sair centralizados)
+// NBR 6024:2012 4.1 h + NBR 6027:2012 5.4 — Títulos sem indicativo (centralizados)
+// e apêndices de comprimentos variados para testar número de página sempre à direita no sumário
 #titulo-sem-num[REFERÊNCIAS]
 #apendice("A", "Questionário")
+#apendice("B", "Questionário aplicado aos participantes da pesquisa de campo em conformidade")
+#apendice("C", "Questionário aplicado aos participantes da pesquisa de campo em conformidade normativa ABNT")
+#apendice("D", "Questionário aplicado aos participantes da pesquisa de campo em conformidade normativa ABNT completo")
 #anexo("A", "Documento")

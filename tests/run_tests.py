@@ -349,11 +349,11 @@ def test_nbr6024_6027_6028(tmpdir):
         assert approx(rl[idx_kw]["top"] - rl[idx_kw - 1]["top"], 41.4, 0.5), f"6028 vão palavras-chave={rl[idx_kw]['top'] - rl[idx_kw - 1]['top']:.2f}pt"
         assert rl[idx_kw]["text"].replace(" ;", ";") == "Palavras-chave: auditoria; conformidade; Aedes aegypti; ABNT.", f"6028 kw={rl[idx_kw]['text']}"
 
-        # P2: foreign-abstract("Resumen") -> RESUMEN maiúsculo centralizado, sem ponto duplo
+        # P2: foreign-abstract("Resumen") -> RESUMEN maiúsculo centralizado, sem ponto duplo mesmo em content formatado
         p_es = pdf.pages[1]
         esl = lines_with_font(p_es)
         assert esl[0]["text"] == "RESUMEN" and approx((esl[0]["x0"] + esl[0]["x1"]) / 2, 311.8, 1.0), f"6028 RESUMEN: {esl[0]}"
-        assert esl[-1]["text"].endswith("normas.") and not esl[-1]["text"].endswith(".."), f"6028 ponto duplo: {esl[-1]['text']}"
+        assert esl[-1]["text"].replace(" .", ".").endswith("aegypti.") and ".." not in esl[-1]["text"], f"6028 ponto duplo em content formatado: {esl[-1]['text']}"
 
         # --- NBR 6027:2012 (P3: SUMÁRIO) ---
         p_sum = pdf.pages[2]
@@ -385,6 +385,12 @@ def test_nbr6024_6027_6028(tmpdir):
         assert "Bold" in ind_lines[2]["font"]
         assert "Bold" not in ind_lines[3]["font"] and "Italic" not in ind_lines[3]["font"]
         assert "Italic" in ind_lines[4]["font"]
+        # 5.4: todos os números de página do sumário alinhados à margem direita (538.6pt), nunca à esquerda
+        for l in sl[1:]:
+            assert not (len(l["words"]) == 1 and l["words"][0]["text"].isdigit() and l["x0"] < 500), \
+                f"6027 5.4: número de página quebrou para a esquerda: {l}"
+            if l["words"][-1]["text"].isdigit():
+                assert approx(l["x1"], 538.6, 1.0), f"6027 5.4: número de página fora da margem direita: {l}"
 
         # --- NBR 6024:2012 (Seções 1..5, nível 6, alíneas, subalíneas, títulos sem número) ---
         all_lines = []
@@ -398,9 +404,12 @@ def test_nbr6024_6027_6028(tmpdir):
             assert l1["x1"] < 538.0, f"6024 4.1 c: título justificado em vez de alinhado à esquerda: {l1['text']} (x1={l1['x1']})"
             assert approx(l2["x0"], l1["w1_x0"], 0.6), f"6024 4.1 i: 2ª linha ({l2['x0']}) != 1ª letra do título ({l1['w1_x0']}) em '{prefix}'"
 
-        # 4.1 b: nível 6 sem indicativo numérico
+        # 4.1 b: nível 6 sem indicativo numérico e @rótulo aponta para o título (sem "Seção " vazio)
         l6 = next(l for l in all_lines if "Seção de sexto nível" in l["text"])
         assert l6["text"].startswith("Seção de sexto nível"), f"6024 4.1 b: nível 6 recebeu numeração: {l6['text']}"
+        all_txt_pre = "\n".join(l["text"] for l in all_lines)
+        assert "Ver Seção de sexto nível que ultrapassa o limite da seção quinária e Seção 1.1.1.1.1." in " ".join(all_txt_pre.split()), \
+            f"6024 4.1 b: referência cruzada @sexto/@quinto falhou:\n{all_txt_pre}"
 
         # 4.2 c, d, g: alíneas a)..z), aa), bb), recuo da margem esquerda, 2ª linha sob 1ª letra
         idx_a = next(i for i, l in enumerate(all_lines) if l["text"].startswith("a) primeira alínea"))

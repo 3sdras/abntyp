@@ -22,13 +22,18 @@
 // `espacamento`: `auto` (herda o fator do documento: 1,5 em TCC, simples em relatório),
 //   `"1.5"` ou `"simples"`.
 #let _abnt-outline-rules(body, profundidade: 5, espacamento: auto) = context {
+  let _estilo-nivel(n, x) = text(
+    weight: if n in (1, 3) { "bold" } else { "regular" },
+    style: if n == 5 { "italic" } else { "normal" },
+    x,
+  )
   let indicativos = query(heading.where(outlined: true)).filter(t => (
     t.numbering != none and (profundidade == none or t.level <= profundidade)
   ))
   let larguras = indicativos.map(t => {
     let ind = numbering(t.numbering, ..counter(heading).at(t.location()))
     if ind != none and ind != "" {
-      measure(text(weight: "bold", ind)).width
+      measure(_estilo-nivel(t.level, ind)).width
     } else { 0pt }
   })
   let largura = calc.max(0pt, ..larguras)
@@ -41,34 +46,36 @@
   show outline.entry: it => {
     let el = it.element
     if el.func() == figure {
-      // Parte: "Parte 1: Título", sem coluna de indicativo
+      // Parte: "Parte 1: Título", sem coluna de indicativo; página sempre à direita (NBR 6027 5.4)
       v(0.5em)
-      block(link(el.location())[
-        #text(weight: "bold")[#it.prefix():#h(0.5em)#upper(it.body())]
-        #box(width: 1fr, it.fill)
-        #it.page()
-      ])
+      block(link(el.location(), grid(
+        columns: (1fr, auto),
+        column-gutter: 0.35em,
+        align: (left + top, right + bottom),
+        [
+          #text(weight: "bold")[#it.prefix():#h(0.5em)#upper(it.body())]
+          #box(width: 1fr, it.fill)
+        ],
+        it.page(),
+      )))
     } else {
       // Nível 1: MAIÚSCULAS + negrito; 2: MAIÚSCULAS; 3: negrito; 4: regular; 5: itálico
       let n = it.level
-      let estilo(x) = text(
-        weight: if n in (1, 3) { "bold" } else { "regular" },
-        style: if n == 5 { "italic" } else { "normal" },
-        x,
-      )
+      let estilo(x) = _estilo-nivel(n, x)
       let esp-entrada = abnt-leading(fator)
       block(
         above: if n == 1 { esp-entrada + 0.5em } else { esp-entrada },
         below: esp-entrada,
         link(el.location(), grid(
-          columns: (largura, 1fr),
-          column-gutter: if largura > 0pt { 0.4em } else { 0pt },
+          columns: (largura, 1fr, auto),
+          column-gutter: (if largura > 0pt { 0.4em } else { 0pt }, 0.35em),
+          align: (left + top, left + top, right + bottom),
           estilo(it.prefix()),
           [
             #estilo(if n in (1, 2) { upper(it.body()) } else { it.body() })
             #box(width: 1fr, it.fill)
-            #it.page()
           ],
+          it.page(),
         )),
       )
     }

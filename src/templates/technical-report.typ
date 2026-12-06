@@ -667,13 +667,11 @@
 
     conteudo
 
-    let kw = _lista(palavras-chave).flatten()
-    if kw.len() > 0 {
-      let texto-kw = kw.join("; ")
-      let final = if type(texto-kw) == str and texto-kw.ends-with(".") { "" } else { "." }
+    let kw-formatado = _formatar-palavras-chave(_lista(palavras-chave))
+    if kw-formatado != none {
       block(above: vao, below: 0pt, width: 100%)[
         #set par(first-line-indent: 0pt)
-        *Palavras-chave:* #texto-kw#final
+        *Palavras-chave:* #kw-formatado
       ]
     }
   }

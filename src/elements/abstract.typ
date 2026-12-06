@@ -4,6 +4,27 @@
 #import "../core/spacing.typ": abnt-leading, abnt-top-edge, abnt-bottom-edge
 #import "../core/page.typ": abre-anverso, abnt-fator-titulo
 
+// Extrai texto plano de string ou content (ex.: [_Aedes aegypti_.]) para inspecionar pontuação final.
+#let _texto-plano(x) = {
+  if type(x) == str { x }
+  else if type(x) == content {
+    if x.has("text") { x.text }
+    else if x.has("body") { _texto-plano(x.body) }
+    else if x.has("children") { x.children.map(_texto-plano).join() }
+    else { "" }
+  } else { "" }
+}
+
+// Formata palavras-chave separadas por "; " e finalizadas por "." sem duplicar o ponto
+// final mesmo quando o último item é content formatado (NBR 6028:2021 4.1.7).
+#let _formatar-palavras-chave(palavras) = {
+  let kw-list = (palavras,).flatten()
+  if kw-list.len() == 0 { return none }
+  let ultimo = _texto-plano(kw-list.last()).trim()
+  let final = if ultimo.ends-with(".") { "" } else { "." }
+  [#kw-list.join("; ")#final]
+}
+
 /// Cria página de resumo conforme ABNT (NBR 6028:2021)
 /// - titulo: "RESUMO" ou "ABSTRACT" (sempre exibido em caixa alta e negrito, NBR 6024 4.1 h)
 /// - conteudo: texto do resumo em parágrafo único (150–500 palavras para trabalhos
@@ -55,13 +76,11 @@
     conteudo
 
     // Palavras-chave (NBR 6028:2021 4.1.7)
-    let kw-list = (palavras-chave,).flatten()
-    if kw-list.len() > 0 {
-      let texto-kw = kw-list.join("; ")
-      let final = if type(texto-kw) == str and texto-kw.ends-with(".") { "" } else { "." }
+    let kw-formatado = _formatar-palavras-chave(palavras-chave)
+    if kw-formatado != none {
       block(above: vao, below: 0pt, width: 100%)[
         #set par(first-line-indent: 0pt)
-        *#rotulo-palavras-chave:* #texto-kw#final
+        *#rotulo-palavras-chave:* #kw-formatado
       ]
     }
   }

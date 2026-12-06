@@ -180,15 +180,24 @@
     } else { it }
   }
 
-  // @rótulo para título sem numeração (apendice, anexo, titulo-sem-num): o Typst recusa
-  // a referência padrão; vira link com o suplemento ("Apêndice A") ou, sem ele, o título.
+  // @rótulo para título sem numeração (apendice, anexo, titulo-sem-num) ou nível > 5
+  // (cuja numeração retorna none pela NBR 6024:2012 4.1 b): vira link com o suplemento
+  // (para títulos sem numeração) ou com o próprio título (evita "Seção " vazio).
   show ref: it => {
     let el = it.element
-    if el != none and el.func() == heading and el.numbering == none {
-      let texto = if it.supplement != auto { it.supplement }
-        else if el.supplement not in (auto, none) { el.supplement }
-        else { el.body }
-      link(el.location(), texto)
+    if el != none and el.func() == heading {
+      if el.numbering == none {
+        let texto = if it.supplement != auto { it.supplement }
+          else if el.supplement not in (auto, none) { el.supplement }
+          else { el.body }
+        link(el.location(), texto)
+      } else {
+        let ind = numbering(el.numbering, ..counter(heading).at(el.location()))
+        if ind == none or ind == "" {
+          let texto = if it.supplement != auto { it.supplement } else { el.body }
+          link(el.location(), texto)
+        } else { it }
+      }
     } else { it }
   }
 
