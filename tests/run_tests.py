@@ -208,6 +208,12 @@ def test_nbr10520_autordata(tmpdir):
         assert "Freire (1994, p. 13 apud Suassuna, 1995, p. 55)" in full_text, "R20 falhou"
         # R21: volume em notas abreviadas
         assert "Id., 2006, v. 1, p. 12." in full_text, "R21 falhou"
+        # T16 (N1): dois autores diferentes no mesmo ano (1991) via abnt-ano.csl NÃO geram 1991a/1991b
+        assert "1991a" not in full_text and "1991b" not in full_text, f"T16/N1 falhou (1991a/b falsos):\n{full_text}"
+        assert "(Cruz; Correa; Costa, 1990, 1991)" in full_text, "T16 cruz falhou"
+        assert "Hubert Dreyfuss (1991)" in full_text, "T16 pag autor falhou"
+        # T17 (N2): entidade com parênteses em citar-anos(frase: true)
+        assert "Confederação Nacional da Indústria (Brasil) (1993, 1995)" in full_text, f"T17/N2 falhou:\n{full_text}"
 
         # R15: expressões latinas em itálico no PDF
         italic_words = {

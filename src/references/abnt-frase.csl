@@ -550,12 +550,13 @@
       <key macro="issued-year"/>
     </sort>
     <layout delimiter="; ">
-      <text macro="author-short" suffix=" ("/>
-      <group delimiter=", ">
-        <text macro="issued-year"/>
-        <text macro="citation-locator"/>
+      <text macro="author-short"/>
+      <group prefix=" (" suffix=")" vertical-align="sup">
+        <group delimiter=", ">
+          <text macro="issued-year"/>
+          <text macro="citation-locator"/>
+        </group>
       </group>
-      <text value=")"/>
     </layout>
   </citation>
   <bibliography hanging-indent="false" entry-spacing="1">

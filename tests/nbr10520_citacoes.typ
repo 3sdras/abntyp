@@ -33,6 +33,10 @@ R19: #citar-varios((("Silva", 2020), ("Ávila", 2019), ("Costa", 2021))).
 
 R20: #apud("Freire", 1994, <suassuna1995>, 55, pagina-original: 13, frase: true).
 
+T16: #citar-anos(<cruz1990>, <cruz1991>) e #pag(<dreyfuss1991>, autor: "Hubert Dreyfuss").
+
+T17: #citar-anos(<cni1993>, <cni1995>, frase: true).
+
 #citacao-longa("Nichols", 1993, 181)[
   A teleconferência permite ao indivíduo participar de um encontro nacional ou regional sem a necessidade de deixar seu local de origem. Tipos comuns de teleconferência incluem o uso da televisão, telefone e computador
 ]

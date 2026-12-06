@@ -550,6 +550,7 @@
       <key macro="issued-year"/>
     </sort>
     <layout delimiter=", ">
+      <text macro="author-short" text-decoration="underline"/>
       <group delimiter=", ">
         <text macro="issued-year"/>
         <text macro="citation-locator"/>

@@ -27,6 +27,25 @@
 // mantendo a desambiguação sincronizada com os CSL auxiliares (NBR 10520 6.1.5–6.1.6).
 #let _abnt-cite-fantasma(chave) = box(width: 0pt, height: 0pt, clip: true, hide(cite(chave)))
 
+// Renderiza `abnt-frase.csl` desembrulhando o marcador `super` de " (ano, p. X)".
+#let _abnt-cite-frase(chave, supplement: none) = {
+  show super: it => it.body
+  cite(chave, style: "abnt-frase.csl", supplement: supplement)
+}
+
+// Renderiza apenas o nome/entidade via `abnt-frase.csl`, ocultando " (ano, p. X)".
+#let _abnt-cite-frase-autor(chave) = {
+  show super: none
+  cite(chave, style: "abnt-frase.csl")
+}
+
+// Renderiza apenas "ano[, sup]" via `abnt-ano.csl`, ocultando o autor sublinhado
+// (o autor fica no CSL para evitar falsa desambiguação 1991a/1991b entre autores distintos).
+#let _abnt-cite-ano(chave, supplement: none) = {
+  show underline: none
+  cite(chave, style: "abnt-ano.csl", supplement: supplement)
+}
+
 // Este modulo fornece funcoes auxiliares para o sistema AUTOR-DATA
 // Para referências completas, usar arquivo .bib com estilo CSL ABNT
 // Para sistema numerico, ver: numeric.typ
@@ -135,9 +154,8 @@
   if ano == none and pos.len() >= 2 { ano = pos.at(1) }
   if type(autor) == label {
     _abnt-cite-fantasma(autor)
-    cite(
+    _abnt-cite-frase(
       autor,
-      style: "abnt-frase.csl",
       supplement: _abnt-cite-supplement(
         volume: volume,
         pagina: pagina,
@@ -217,12 +235,10 @@
 
 /// Várias OBRAS citadas simultaneamente (autores/anos distintos)
 /// Separadas por ponto e vírgula, em ordem alfabética de autor (NBR 10520:2023,
-/// 6.1.8; a ordem de digitação não importa). Obras do mesmo autor ficam juntas,
-/// em ordem de ano, com os anos separados por vírgula (6.1.7) —
-/// (Dreyfuss, 1989, 1991, 1995; Fonseca, 1997; Paiva, 1997)
+/// 6.1.8; a ordem de digitação não importa, com suporte a acentos via `sort-key`).
+/// Obras do mesmo autor ficam juntas, em ordem de ano, com os anos separados por
+/// vírgula (6.1.7) — (Dreyfuss, 1989, 1991, 1995; Fonseca, 1997; Paiva, 1997)
 /// - obras: lista de pares (autor, ano) ou trios (autor, ano, pagina)
-/// A ordenação compara o texto: nomes que começam por letra acentuada vão para
-/// depois do Z (limite do Typst).
 #let citar-varios(obras) = {
   let chave-autor(x) = {
     let s = if type(x) == str { x } else if type(x) == content and x.has("text") { x.text } else { repr(x) }
@@ -296,19 +312,11 @@
 // As funções abaixo cobrem os dois casos que a sintaxe nativa não resolve.
 
 /// Autor na sentença, com página, a partir do .bib — "Silva (2023, p. 45)".
-/// Ergonômico: sobrenome e ano vêm da entrada `.bib`; a página é posicional.
+/// Ergonômico: sobrenome e ano vêm da entrada `.bib` via `abnt-frase.csl` (resolve
+/// 2–3 autores com "e", obra sem autoria pelo título e desambiguação em ordem direta
+/// "O. Barbosa"). Use `autor:` apenas para informar uma grafia customizada na frase.
 ///   #pag(<silva2023>, 45)  ->  Silva (2023, p. 45)
 ///   #pag(<silva2023>)      ->  Silva (2023)
-/// - chave: label da entrada, ex.: <silva2023>
-/// - pagina (posicional, opcional): número ou intervalo de página
-/// - autor (nomeado, opcional): sobrenomes na grafia da sentença. Já não é
-///   preciso para 2–3 autores: `pag` troca sozinha o ";" do motor do Typst pelo
-///   "e" da NBR 10520:2023 (Lima; Serrano entre parênteses, mas Lima e Serrano
-///   na frase; Cruz, Correa e Costa para três). Use `autor:` só para outra grafia.
-///   O ano continua vindo do `.bib`. Atenção: `#cite(<chave>, form: "prose")` e
-///   `@chave` nativos NÃO fazem essa troca; use `pag(<chave>)`.
-///   #pag(<lima2024>, autor: "Lima e Serrano")      -> Lima e Serrano (2024)
-///   #pag(<lima2024>, 45, autor: "Lima e Serrano")  -> Lima e Serrano (2024, p. 45)
 #let pag(
   chave,
   autor: none,
@@ -328,10 +336,10 @@
   )
   if autor != none {
     _abnt-cite-fantasma(chave)
-    [#autor (#cite(chave, style: "abnt-ano.csl", supplement: sup))]
+    [#autor (#_abnt-cite-ano(chave, supplement: sup))]
   } else {
     _abnt-cite-fantasma(chave)
-    cite(chave, style: "abnt-frase.csl", supplement: sup)
+    _abnt-cite-frase(chave, supplement: sup)
   }
 }
 
@@ -349,17 +357,12 @@
   let primeira = lista.first()
   let restantes = lista.slice(1)
   if frase {
-    if restantes.len() == 0 {
-      cite(primeira, style: "abnt-frase.csl")
-    } else {
-      let extras = restantes.map(k => cite(k, style: "abnt-ano.csl")).join([, ])
-      show ")": [, #extras)]
-      cite(primeira, style: "abnt-frase.csl")
-    }
+    let anos = lista.map(k => _abnt-cite-ano(k)).join([, ])
+    [#_abnt-cite-frase-autor(primeira)~(#anos)]
   } else {
     let corpo = (
       cite(primeira, style: "abnt-sem-par.csl"),
-      ..restantes.map(k => cite(k, style: "abnt-ano.csl")),
+      ..restantes.map(k => _abnt-cite-ano(k)),
     ).join([, ])
     [(#corpo)]
   }

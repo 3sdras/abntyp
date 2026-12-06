@@ -454,7 +454,7 @@
       let num = citations.at(key)
 
       block(above: abnt-leading(2), below: abnt-leading(2))[
-        #num #h(0.25em) #content
+        #num#h(0.25em)#content
       ]
     }
   }
@@ -478,7 +478,7 @@
   )
 
   block(above: abnt-leading(2), below: abnt-leading(2))[
-    #num #h(0.25em) #conteudo
+    #num#h(0.25em)#conteudo
   ]
 }
 

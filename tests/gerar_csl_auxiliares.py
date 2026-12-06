@@ -33,12 +33,13 @@ CITATION_LAYOUT_OLD = """    <layout prefix="(" suffix=")" delimiter="; ">
     </layout>"""
 
 CITATION_FRASE_NEW = """    <layout delimiter="; ">
-      <text macro="author-short" suffix=" ("/>
-      <group delimiter=", ">
-        <text macro="issued-year"/>
-        <text macro="citation-locator"/>
+      <text macro="author-short"/>
+      <group prefix=" (" suffix=")" vertical-align="sup">
+        <group delimiter=", ">
+          <text macro="issued-year"/>
+          <text macro="citation-locator"/>
+        </group>
       </group>
-      <text value=")"/>
     </layout>"""
 
 CITATION_SEM_PAR_NEW = """    <layout delimiter="; ">
@@ -50,6 +51,7 @@ CITATION_SEM_PAR_NEW = """    <layout delimiter="; ">
     </layout>"""
 
 CITATION_ANO_NEW = """    <layout delimiter=", ">
+      <text macro="author-short" text-decoration="underline"/>
       <group delimiter=", ">
         <text macro="issued-year"/>
         <text macro="citation-locator"/>
