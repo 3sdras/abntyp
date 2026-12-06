@@ -1,8 +1,10 @@
 // Resumo e Abstract conforme NBR 6028:2021
 
 #import "../core/metadata.typ"
-#import "../core/spacing.typ": abnt-leading
+#import "../core/spacing.typ": abnt-leading, abnt-top-edge, abnt-bottom-edge
 #import "../core/page.typ": abre-anverso
+
+#let _vao-titulo-pre = 2 * 1.5 * 1.15em - (abnt-top-edge - abnt-bottom-edge)
 
 /// Cria página de resumo conforme ABNT
 /// - titulo: "RESUMO" ou "ABSTRACT"
@@ -18,12 +20,10 @@
 ) = {
   abre-anverso()
 
-  // Título centralizado, negrito
-  align(center)[
+  // Título centralizado, negrito, com vão exato de 1 espaço de 1,5 (41,4pt em 12pt)
+  block(sticky: true, above: 0pt, below: _vao-titulo-pre, width: 100%, align(center)[
     #text(weight: "bold", size: 12pt, titulo)
-  ]
-
-  v(1.5em)
+  ])
 
   // Texto do resumo (parágrafo único, espaçamento 1,5: o resumo não é exceção da 14724 5.2)
   set par(

@@ -540,27 +540,35 @@
   pagebreak(weak: true)
 }
 
-/// Errata para Relatório Técnico (NBR 10719 4.2.1.2: logo depois da folha de rosto)
+/// Errata (NBR 14724:2024 4.2.1.2 / NBR 10719:2015 4.2.1.2: logo depois da folha de rosto).
+/// Elemento avulso ou encartado acrescido depois de impresso: não entra na contagem de páginas.
 /// Formato de tabela: Folha, Linha, Onde se lê, Leia-se. Sem `itens` não imprime nada.
-/// - referencia: referência da publicação a que a errata se aplica
+/// - referencia: referência da publicação a que a errata se aplica (em espaço simples, 14724 5.2)
 /// - itens: lista de `(pagina: 12, linha: 5, errado: "...", correto: "...")`
-///   (`folha` também vale no lugar de `pagina`)
+///   (`folha`, `onde-se-le` e `leia-se` também são aceitos)
+#let _errata-pag = state("abnt-errata-pag", none)
+
 #let errata(
   referencia: none,
   itens: (),
 ) = {
   if itens.len() == 0 { return }
+  let vao = 2 * 1.5 * 1.15em - (abnt-top-edge - abnt-bottom-edge)
   abre-anverso()
+  context _errata-pag.update(counter(page).get().first())
 
-  align(center)[
+  block(sticky: true, above: 0pt, below: vao, width: 100%, align(center)[
     #text(weight: "bold", size: 12pt, "ERRATA")
-  ]
+  ])
 
-  v(1.5em)
-
-  // Referencia da publicacao
+  // Referencia da publicacao (espaço simples e alinhada à esquerda: NBR 14724 5.2 / NBR 6023 6.3)
   if referencia != none {
-    set par(first-line-indent: 0pt)
+    set par(
+      leading: abnt-leading(1),
+      spacing: abnt-leading(1),
+      first-line-indent: 0pt,
+      justify: false,
+    )
     referencia
     v(1em)
   }
@@ -579,14 +587,28 @@
       for item in itens {
         cells.push(_txt(_campo(item, ("pagina", "folha"), "errata")))
         cells.push(_txt(_campo(item, ("linha",), "errata")))
-        cells.push(_campo(item, ("errado",), "errata"))
-        cells.push(_campo(item, ("correto",), "errata"))
+        cells.push(_campo(item, ("errado", "onde-se-le"), "errata"))
+        cells.push(_campo(item, ("correto", "leia-se"), "errata"))
       }
       cells
     }
   )
 
-  pagebreak(weak: true)
+  // Avança para a próxima folha (ou próximo anverso em frente-verso) e restaura a
+  // contagem de páginas para que a errata não desloque a paginação do trabalho.
+  context {
+    if abnt-frente-verso.get() {
+      pagebreak(weak: true, to: "odd")
+    } else {
+      pagebreak(weak: true)
+    }
+  }
+  context {
+    let p = _errata-pag.get()
+    if p != none {
+      counter(page).update(p)
+    }
+  }
 }
 
 /// Agradecimentos para Relatório Técnico

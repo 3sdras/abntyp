@@ -2,53 +2,46 @@
 
 #import "../core/lists.typ": numeracao-enum
 #import "../core/sorting.typ": sort-key
+#import "../core/spacing.typ": abnt-top-edge, abnt-bottom-edge
 
 /// Aplica formatação de headings ABNT (NBR 6024:2012 e NBR 14724:2024 5.2.2, 5.2.3)
 #let with-abnt-headings(body) = {
+  let _vao-15 = 2 * 1.5 * 1.15em - (abnt-top-edge - abnt-bottom-edge)
   let _titulo(it, caixa-alta: false) = {
     let corpo = if caixa-alta { upper(it.body) } else { it.body }
     if it.numbering != none {
       context {
         let indicativo = counter(heading).display()
-        let largura = measure(indicativo + h(0.5em)).width
-        par(hanging-indent: largura)[#indicativo#h(0.5em)#corpo]
+        let largura = measure(indicativo + h(0.25em)).width
+        par(hanging-indent: largura)[#indicativo#h(0.25em)#corpo]
       }
     } else { corpo }
   }
+  let _sticky(b) = text(size: 12pt, block(sticky: true, above: _vao-15, below: _vao-15, b))
 
   set heading(numbering: "1.1")
   show heading: set par(first-line-indent: 0pt)
 
   show heading.where(level: 1): it => {
     pagebreak(weak: true)
-    v(1.5em, weak: true)
     let t = text(weight: "bold", size: 12pt, _titulo(it, caixa-alta: true))
-    if it.numbering == none { align(center, t) } else { t }
-    v(1.5em)
+    _sticky(if it.numbering == none { align(center, t) } else { t })
   }
 
   show heading.where(level: 2): it => {
-    v(1.5em)
-    text(weight: "regular", size: 12pt, _titulo(it, caixa-alta: true))
-    v(1.5em)
+    _sticky(text(weight: "regular", size: 12pt, _titulo(it, caixa-alta: true)))
   }
 
   show heading.where(level: 3): it => {
-    v(1.5em)
-    text(weight: "bold", size: 12pt, _titulo(it, caixa-alta: false))
-    v(1.5em)
+    _sticky(text(weight: "bold", size: 12pt, _titulo(it, caixa-alta: false)))
   }
 
   show heading.where(level: 4): it => {
-    v(1.5em)
-    text(weight: "regular", size: 12pt, _titulo(it, caixa-alta: false))
-    v(1.5em)
+    _sticky(text(weight: "regular", size: 12pt, _titulo(it, caixa-alta: false)))
   }
 
   show heading.where(level: 5): it => {
-    v(1.5em)
-    text(weight: "regular", style: "italic", size: 12pt, _titulo(it, caixa-alta: false))
-    v(1.5em)
+    _sticky(text(weight: "regular", style: "italic", size: 12pt, _titulo(it, caixa-alta: false)))
   }
 
   body

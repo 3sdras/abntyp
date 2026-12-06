@@ -38,15 +38,20 @@
 /// ```
 #let container(
   body,
+  titulo: none,
   legenda: none,
   fonte: auto,
   origem: none,
+  explicacao: none,
   nota: none,
   tipo: "imagem",
   suplemento: auto,
   posicao: "aqui",
+  largura-titulo: auto,
   ..args,
 ) = {
+  // `titulo` é o termo da NBR 14724:2024 5.8 (acima); `legenda` continua aceito por compatibilidade.
+  let legenda = if titulo != none { titulo } else { legenda }
   // `fonte` é o nome preferido (como no LaTeX); `origem` continua aceito.
   let origem = if fonte != auto and fonte != none { fonte } else { origem }
   assert(
@@ -76,17 +81,23 @@
     else if resolved-kind == "quadro" { "Quadro" }
     else { "Figura" }
 
-  // Fonte e nota ficam DENTRO do figure: o container devolve um único
-  // `figure`, e assim `<label>` logo após o `#container(...)` e `@label`
-  // funcionam (um label em uma sequência não é referenciável).
-  // A legenda fica no topo (NBR 14724:2024 5.8), com fonte e nota abaixo do elemento,
-  // em espaço simples (5.2) e acompanhando as margens da ilustração (5.8).
+  // Fonte, legenda explicativa (5.8) e nota ficam DENTRO do figure: o container
+  // devolve um único `figure`, e assim `<label>` logo após o `#container(...)` e
+  // `@label` funcionam. Tudo em espaço simples (5.2) e acompanhando as margens
+  // da ilustração (5.8).
   let rodape-bloco(largura) = {
     if origem != none {
       block(width: largura, above: 0.6em, below: 0pt, align(left)[
         #set text(size: 10pt, top-edge: abnt-top-edge, bottom-edge: abnt-bottom-edge)
         #set par(leading: abnt-leading(1), spacing: abnt-leading(1), first-line-indent: 0pt)
         Fonte: #origem
+      ])
+    }
+    if explicacao != none {
+      block(width: largura, above: 0.4em, below: 0pt, align(left)[
+        #set text(size: 10pt, top-edge: abnt-top-edge, bottom-edge: abnt-bottom-edge)
+        #set par(leading: abnt-leading(1), spacing: abnt-leading(1), first-line-indent: 0pt)
+        #explicacao
       ])
     }
     if nota != none {
@@ -106,8 +117,29 @@
     } else {
       layout(avail => {
         let medido = measure(width: avail.width, body).width
-        let largura = if medido > 0pt { calc.min(avail.width, medido) } else { avail.width }
-        body
+        let largura = if largura-titulo != auto {
+          calc.min(avail.width, largura-titulo)
+        } else if medido > 0pt {
+          calc.min(avail.width, medido)
+        } else {
+          avail.width
+        }
+        // Em ilustrações muito estreitas, alarga apenas o necessário para o título
+        // não ultrapassar 3 linhas (evita colunas ilegíveis sem alargar figuras normais).
+        if largura-titulo == auto and legenda != none {
+          let amostra = text(size: 12pt, top-edge: abnt-top-edge, bottom-edge: abnt-bottom-edge, [#supp 00 — #legenda])
+          let linhas(w) = {
+            let h = measure(block(width: w, {
+              set par(leading: abnt-leading(1), spacing: abnt-leading(1), first-line-indent: 0pt)
+              amostra
+            })).height
+            1 + (h - 0.7 * 12pt) / (1.15 * 12pt)
+          }
+          while linhas(largura) > 3.1 and largura < avail.width {
+            largura = calc.min(avail.width, largura + 1cm)
+          }
+        }
+        align(center, box(width: largura, align(center, body)))
         rodape-bloco(largura)
       })
     },

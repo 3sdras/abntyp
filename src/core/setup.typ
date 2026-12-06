@@ -8,22 +8,26 @@
 // Indicativo + título; da 2ª linha em diante o título fica sob a primeira letra do
 // título (NBR 6024 4.1 j; NBR 14724 5.2.2). Sem indicativo, só o título. Parágrafo com
 // recuo deslocado (e não grid) para manter o vão vertical entre título e texto.
+// `h(0.25em)` corresponde a um espaço de caractere fixo (não estica em linha justificada).
 #let _abnt-titulo(it, caixa-alta: false) = {
   let corpo = if caixa-alta { upper(it.body) } else { it.body }
   if it.numbering != none {
     context {
       let indicativo = counter(heading).display()
-      let largura = measure(indicativo + h(0.5em)).width
-      par(hanging-indent: largura)[#indicativo#h(0.5em)#corpo]
+      let largura = measure(indicativo + h(0.25em)).width
+      par(hanging-indent: largura)[#indicativo#h(0.25em)#corpo]
     }
   } else { corpo }
 }
 
+// Um espaço de 1,5 em branco entre título e texto (NBR 14724:2024 5.2.2):
+// passo baseline-to-baseline de duas linhas em 1,5 (= 2 × 1,5 × 1,15em = 3,45em;
+// descontando top-edge 0,7em, o vão do bloco é 2,75em = 33pt → 41,4pt entre bases em 12pt).
+#let _vao-15 = 2 * 1.5 * 1.15em - (abnt-top-edge - abnt-bottom-edge)
+
 // O `heading` nativo é `sticky` (não fica sozinho no pé da página), mas as regras abaixo o
-// substituem; este bloco devolve a propriedade. `above`/`below` = espaço entre parágrafos,
-// que é o que o título (um parágrafo, em 12 pt) tinha antes de virar bloco: sem isso valeria
-// 1,2em, e o `em` do espaço de parágrafo é o do corpo de 12 pt, não o do nível do título.
-#let _titulo-sticky(body) = text(size: 12pt, context block(sticky: true, above: par.spacing, below: par.spacing, body))
+// substituem; este bloco devolve a propriedade com o vão exato de 1 espaço de 1,5.
+#let _titulo-sticky(body) = text(size: 12pt, block(sticky: true, above: _vao-15, below: _vao-15, body))
 
 /// Aplica toda a configuração padrão ABNT ao documento.
 ///
@@ -115,41 +119,29 @@
     if level-1-pagebreak {
       if level-1-pagebreak-impar { pagebreak(weak: true, to: "odd") } else { pagebreak(weak: true) }
     }
-    // Fraco: some no topo da página (14724 5.2.2). O espaço fraco absorve o espaço
-    // entre parágrafos; somá-lo mantém o vão maior que o das seções secundárias.
-    context v(1.5em + par.spacing, weak: true)
     // Sem indicativo numérico (referências, apêndices, anexos…): centralizado (14724 5.2.3)
     let titulo = text(weight: "bold", size: 12pt, _abnt-titulo(it, caixa-alta: true))
     _titulo-sticky(if it.numbering == none { align(center, titulo) } else { titulo })
-    v(1.5em)
   }
 
   // Seção secundária (nível 2): MAIÚSCULAS, regular
   show heading.where(level: 2): it => {
-    v(1.5em)
     _titulo-sticky(text(weight: "regular", size: 12pt, _abnt-titulo(it, caixa-alta: true)))
-    v(1.5em)
   }
 
   // Seção terciária (nível 3): Minúsculas, negrito
   show heading.where(level: 3): it => {
-    v(1.5em)
     _titulo-sticky(text(weight: "bold", size: 12pt, _abnt-titulo(it, caixa-alta: false)))
-    v(1.5em)
   }
 
   // Seção quaternária (nível 4): Minúsculas, regular
   show heading.where(level: 4): it => {
-    v(1.5em)
     _titulo-sticky(text(weight: "regular", size: 12pt, _abnt-titulo(it, caixa-alta: false)))
-    v(1.5em)
   }
 
   // Seção quinária (nível 5): Minúsculas, itálico
   show heading.where(level: 5): it => {
-    v(1.5em)
     _titulo-sticky(text(weight: "regular", style: "italic", size: 12pt, _abnt-titulo(it, caixa-alta: false)))
-    v(1.5em)
   }
 
   // Links externos (URLs) visíveis como links: sublinhados, e coloridos se pedido.
@@ -183,7 +175,8 @@
 
   // Legenda (identificação) sempre acima de ilustrações e tabelas, com travessão
   // e em espaço simples (NBR 14724:2024 5.2, 5.8).
-  // Nas ilustrações, título, fonte e notas acompanham as margens da ilustração (5.8).
+  // Nas ilustrações, o título acompanha a largura do `it.body` sem envolver o `figure`
+  // em `layout` (preservando `placement: top / bottom / auto`).
   set figure.caption(position: top, separator: [ — ])
   show figure.caption: set par(
     leading: abnt-leading(1),
@@ -194,12 +187,12 @@
     if it.kind == "parte" or it.kind == table {
       it
     } else {
-      layout(avail => {
+      show figure.caption: cap => layout(avail => {
         let medido = measure(width: avail.width, it.body).width
         let largura = if medido > 0pt { calc.min(avail.width, medido) } else { avail.width }
-        show figure.caption: cap => block(width: largura, align(left, cap))
-        it
+        block(width: largura, align(left, cap))
       })
+      it
     }
   }
 

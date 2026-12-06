@@ -39,6 +39,8 @@
 /// - enumeracao: "abnt" (padrão, NBR 6024: alíneas a), b), c); subalíneas com
 ///   travessão) ou "latex" (1., a), i), A.)
 /// - cor-links: cor dos links externos (padrão: none = texto preto sublinhado)
+/// - pagina-inicial: número da primeira folha na folha de rosto (padrão: 1; use >1
+///   para volumes subsequentes de trabalhos em vários volumes, NBR 14724:2024 5.3)
 /// - arquivo-bibliografia: caminho para arquivo .bib (opcional)
 /// - titulo-bibliografia: título da seção de referências (padrão: "REFERÊNCIAS")
 #let normas-abnt(
@@ -46,6 +48,7 @@
   quebra-capitulo: true,
   paginacao: "auto",
   frente-verso: false,
+  pagina-inicial: 1,
   cor-links: none,
   enumeracao: "abnt",
   arquivo-bibliografia: none,
@@ -69,8 +72,9 @@
   // Nota: metadados do PDF (title, author) são definidos por dados().
   // Se o usuário não usar dados(), o PDF ficará sem metadados.
 
-  // Frente-verso e paginação automática: elementos consultam estes estados
+  // Frente-verso, página inicial e paginação automática: elementos consultam estes estados
   abnt-frente-verso.update(frente-verso)
+  abnt-pagina-inicial.update(pagina-inicial)
   abnt-paginacao-auto.update(paginacao != "nenhuma")
 
   // Conteúdo
@@ -93,22 +97,23 @@
   set page(numbering: none)
 }
 
-/// Marca início da parte textual (numeração arábica visível).
-/// NÃO reinicia o contador — a numeração continua da contagem
-/// iniciada na folha de rosto, conforme NBR 14724:2024.
-/// Quando `normas-abnt(paginacao: "auto" | "todas")` já está ativo,
-/// evita duplicar a numeração do cabeçalho automático.
-#let textual() = context {
-  if not abnt-paginacao-auto.get() {
+/// Marca início da parte textual (compatibilidade legada).
+/// Em `normas-abnt()` a paginação já é automática a partir da primeira seção
+/// primária numerada — chamar `#textual()` não é mais necessário e não força
+/// quebra de página. Para uso avulso sem `normas-abnt()`, use `#show: textual`.
+#let textual(..args) = {
+  if args.pos().len() > 0 {
     set page(numbering: "1", number-align: top + right)
+    args.pos().first()
   }
 }
 
-/// Marca início da parte pós-textual (referências, apêndices, anexos).
-/// A numeração arábica continua sem interrupção, conforme NBR 14724:2024.
-#let postextual() = context {
-  if not abnt-paginacao-auto.get() {
+/// Marca início da parte pós-textual (compatibilidade legada).
+/// Em `normas-abnt()` a numeração continua automaticamente sem interrupção.
+#let postextual(..args) = {
+  if args.pos().len() > 0 {
     set page(numbering: "1", number-align: top + right)
+    args.pos().first()
   }
 }
 
@@ -128,11 +133,11 @@
 
 /// Página de agradecimentos
 #let agradecimentos(conteudo) = {
+  let vao = 2 * 1.5 * 1.15em - (abnt-top-edge - abnt-bottom-edge)
   abre-anverso()
-  align(center)[
+  block(sticky: true, above: 0pt, below: vao, width: 100%, align(center)[
     #text(weight: "bold", size: 12pt, "AGRADECIMENTOS")
-  ]
-  v(1.5em)
+  ])
   conteudo
   pagebreak()
 }

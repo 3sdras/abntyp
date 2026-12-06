@@ -3,6 +3,8 @@
 // o pacote usa Times New Roman por padrão (Arial é opcional)
 // Tamanho: 12pt para texto, menor para citações longas, notas, legendas
 
+#import "spacing.typ": abnt-leading, abnt-top-edge, abnt-bottom-edge
+
 /// Fontes usadas pelo pacote (a ABNT não fixa o tipo de letra)
 #let abnt-fonts = (
   serif: "Times New Roman",
@@ -52,15 +54,30 @@
 /// Texto para legendas (alias de small-text)
 #let caption-text = small-text
 
-/// Configura notas de rodapé conforme ABNT
+/// Configura notas de rodapé conforme ABNT (NBR 14724:2024 5.1, 5.2, 5.2.1)
 /// - Separadas do texto por espaço simples e filete de 5 cm
-/// - Fonte tamanho 10
-/// - Alinhadas à margem esquerda
+/// - Fonte tamanho 10 uniforme, espaço simples, sem espaço extra entre notas
+/// - 2ª linha alinhada sob a primeira letra da primeira palavra
 #let abnt-footnote-setup(body) = {
   set footnote.entry(
     separator: line(length: 5cm, stroke: 0.5pt),
-    gap: 0pt,
+    gap: 4.5pt,
   )
+  show footnote.entry: it => context {
+    set text(size: 10pt, top-edge: abnt-top-edge, bottom-edge: abnt-bottom-edge)
+    set par(
+      leading: abnt-leading(1),
+      spacing: abnt-leading(1),
+      first-line-indent: 0pt,
+    )
+    let numero = numbering(it.note.numbering, ..counter(footnote).at(it.note.location()))
+    grid(
+      columns: (auto, 1fr),
+      column-gutter: 0.1em,
+      link(it.note.location(), super(numero)),
+      it.note.body,
+    )
+  }
   body
 }
 

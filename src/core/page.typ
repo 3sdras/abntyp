@@ -118,20 +118,24 @@
   }
 }
 
-/// Marca a folha de rosto: a contagem de páginas passa a valer 1 aqui.
-/// Com `primeiro: true` (livro: falsa folha de rosto e folha de rosto), só a
-/// primeira chamada do documento reinicia a contagem.
+/// Página inicial da contagem na folha de rosto (padrão: 1; >1 para volume 2+,
+/// NBR 14724:2024 5.3).
+#let abnt-pagina-inicial = state("abnt-pagina-inicial", 1)
+
+/// Marca a folha de rosto: a contagem de páginas passa a valer `abnt-pagina-inicial`
+/// (padrão 1) aqui. Com `primeiro: true` (livro: falsa folha de rosto e folha de
+/// rosto), só a primeira chamada do documento reinicia a contagem.
 #let marcar-folha-rosto(primeiro: false) = [
   #box(width: 0pt, height: 0pt) <abnt-folha-rosto>
   #if primeiro {
     context {
       let marcas = query(<abnt-folha-rosto>)
       if marcas.first().location().position().page == here().position().page {
-        counter(page).update(1)
+        counter(page).update(abnt-pagina-inicial.get())
       }
     }
   } else {
-    counter(page).update(1)
+    context counter(page).update(abnt-pagina-inicial.get())
   }
 ]
 
@@ -148,16 +152,12 @@
   if abnt-frente-verso.get() { pagebreak(weak: true, to: "odd") }
 }
 
-/// Marca o verso da folha de rosto (ficha catalográfica): a página nunca recebe número
-/// (14724 5.3). No modo somente anverso (ou digital), também não entra na contagem
-/// (a folha seguinte continua a numeração da folha de rosto). No modo frente-verso,
-/// a ficha ocupa o verso físico da folha 1, preservando a paridade anverso=ímpar /
-/// verso=par nas páginas seguintes.
+/// Marca o verso da folha de rosto (ficha catalográfica): a página não pode ser
+/// contada nem numerada (NBR 14724:2024 5.3). A folha seguinte continua a
+/// numeração a partir da folha de rosto, tanto em anverso quanto em frente-verso.
 #let marcar-ficha() = [
   #box(width: 0pt, height: 0pt) <abnt-ficha>
-  #context if not abnt-frente-verso.get() {
-    counter(page).update(n => n - 1)
-  }
+  #counter(page).update(n => n - 1)
 ]
 
 /// Quebra de página (equivale a `pagebreak()`, com `para` em português).
