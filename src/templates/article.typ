@@ -142,6 +142,7 @@
   arquivo-bibliografia: none,
   titulo-bibliografia: "REFERÊNCIAS",
   enumeracao: "abnt",
+  reiniciar-notas: false,
   body,
 ) = {
   assert(
@@ -163,6 +164,7 @@
     level-1-pagebreak: false,
     enumeracao: enumeracao,
     fator-titulo: k,
+    reiniciar-notas: reiniciar-notas,
   )
 
   set par(leading: abnt-leading(k), spacing: abnt-leading(k))

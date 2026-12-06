@@ -202,6 +202,7 @@
   paginacao: "auto",
   frente-verso: false,
   enumeracao: "abnt",
+  reiniciar-notas: false,
   body,
 ) = {
   // ISBN invalido da erro ja aqui, mesmo que nenhuma pagina o imprima
@@ -220,6 +221,7 @@
     suplemento-nivel1: "Capítulo",
     level-1-pagebreak-impar: frente-verso,
     enumeracao: enumeracao,
+    reiniciar-notas: reiniciar-notas,
   )
 
   set page(margin: abnt-margens(frente-verso))

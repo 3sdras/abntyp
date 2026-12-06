@@ -90,6 +90,7 @@
   pagina-inicial: 1,
   fonte: "Times New Roman",
   enumeracao: "abnt",
+  reiniciar-notas: false,
   body,
 ) = {
   // Configuracao do documento
@@ -97,7 +98,12 @@
     title: titulo,
   )
 
-  show: with-abnt-setup.with(fonte: fonte, level-1-pagebreak: false, enumeracao: enumeracao)
+  show: with-abnt-setup.with(
+    fonte: fonte,
+    level-1-pagebreak: false,
+    enumeracao: enumeracao,
+    reiniciar-notas: reiniciar-notas,
+  )
 
   // Paginação e legenda bibliografica no rodape (periodico-especifico)
   set page(

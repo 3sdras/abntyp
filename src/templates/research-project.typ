@@ -88,6 +88,7 @@
   arquivo-bibliografia: none,
   titulo-bibliografia: "REFERÊNCIAS",
   enumeracao: "abnt",
+  reiniciar-notas: false,
   body,
 ) = {
   // Configuracao do documento
@@ -100,6 +101,7 @@
     fonte: fonte,
     level-1-pagebreak-impar: frente-verso,
     enumeracao: enumeracao,
+    reiniciar-notas: reiniciar-notas,
   )
 
   // Frente-verso: margens espelhadas (interna 3 cm, externa 2 cm)

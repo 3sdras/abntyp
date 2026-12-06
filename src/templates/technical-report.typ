@@ -157,6 +157,7 @@
   arquivo-bibliografia: none,
   titulo-bibliografia: "REFERÊNCIAS",
   enumeracao: "abnt",
+  reiniciar-notas: false,
   body,
 ) = {
   let autores = _lista(autores)
@@ -187,6 +188,7 @@
     level-1-pagebreak-impar: frente-verso,
     enumeracao: enumeracao,
     fator-titulo: k,
+    reiniciar-notas: reiniciar-notas,
   )
 
   set par(leading: abnt-leading(k), spacing: abnt-leading(k))
