@@ -516,6 +516,15 @@
 /// Registra uma marcacao livre na margem (3.3-3.6) dentro de `review-mode()`
 #let marcar-margem(sinal, cor: red) = _rev-emitir(sinal, cor: cor)
 
+/// Desativa temporariamente a emissao de sinais na margem dentro de `review-mode()`
+/// (util para ilustrar sinais sem gerar marcacoes de correcao, ex.: `review-legend()`).
+#let sem-margem(body) = context {
+  let anterior = _rev-cfg.get()
+  _rev-cfg.update((..anterior, ativo: false))
+  body
+  _rev-cfg.update(anterior)
+}
+
 /// Aplica estilo de documento em revisao conforme NBR 6025:2002 3.3-3.6
 /// Posiciona automaticamente os sinais de correcao na margem direita (1 coluna, 3.4)
 /// ou nas duas margens (2 colunas, 3.5), da esquerda para a direita com barra
@@ -585,7 +594,7 @@
 /// Gera legenda explicativa dos simbolos de revisao
 /// Primeiro os sinais das tabelas 1 e 2 da NBR 6025:2002; no fim, em bloco
 /// separado, as extensoes do pacote (marcadores de cor), que nao vem da norma
-#let review-legend() = {
+#let review-legend() = sem-margem({
   set text(size: 10pt)
   set par(first-line-indent: 0pt)
 
@@ -653,4 +662,4 @@
     removed[texto], [Texto removido],
     modified[texto], [Texto modificado],
   )
-}
+})
