@@ -834,7 +834,7 @@ Identificadores padrão internacionais conforme NBR ISO 2108:2006 (ISBN) e NBR 1
 #let detect-identifier(text)
 ```
 
-`format-isbn` com grupo, registrante e publicação que não somam 9 dígitos dá erro (por exemplo, `publication-len: 4` com grupo de 2 e registrante de 4). Ela só separa os elementos nos comprimentos dados: a extensão do registrante vem da tabela da Agência do ISBN (anexo D da NBR ISO 2108), que o pacote não tem. Sem `group`, o grupo vem da tabela D.2 da NBR ISO 2108; o registrante usa `registrant-len` (padrão 4), o que pode diferir de algumas editoras.
+`format-isbn` com grupo, registrante e publicação que não somam 9 dígitos dá erro (por exemplo, `publication-len: 4` com grupo de 2 e registrante de 4). A extensão do registrante vem da tabela da Agência do ISBN (anexo D da NBR ISO 2108), que o pacote não tem. Com `group`, só separa os elementos nos comprimentos dados; sem `group`, o grupo vem da tabela D.2 da NBR ISO 2108 e o registrante usa `registrant-len` (padrão 4), o que pode diferir de algumas editoras.
 
 *Exemplo ISBN:*
 

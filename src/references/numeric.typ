@@ -407,8 +407,8 @@
 /// Gera a lista de referencias ordenada pela ordem de citacao no texto,
 /// com numeros correspondentes as citacoes.
 ///
-/// NOTA: A NBR 6023:2025 permite ordenacao alfabetica ou por ordem de citacao.
-/// No sistema numerico, a ordenacao por ordem de citacao e mais intuitiva.
+/// NOTA: As referencias devem ser ordenadas conforme o sistema de citacao
+/// adotado no texto (alfabetico ou numerico), NBR 6023:2025, 9.
 ///
 /// Parametros:
 /// - itens: lista de referencias no formato (chave, conteudo)

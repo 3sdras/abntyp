@@ -170,9 +170,9 @@
 /// Retorna: ISBN formatado com hifens
 ///
 /// Nota: a extensao do registrante vem da tabela de intervalos da Agencia do ISBN
-/// (NBR ISO 2108, anexo D), que esta funcao nao tem: ela so separa os elementos
-/// com os comprimentos informados. Sem `group`, o grupo vem da tabela D.2 da
-/// NBR ISO 2108; o registrante usa `registrant-len` (padrao 4).
+/// (NBR ISO 2108, anexo D), que esta funcao nao tem. Com `group`, so separa os
+/// elementos nos comprimentos informados; sem `group`, o grupo vem da tabela D.2
+/// da NBR ISO 2108 e o registrante usa `registrant-len` (padrao 4).
 ///
 /// Exemplo:
 /// ```typst
