@@ -258,10 +258,10 @@
         rotate(90deg, reflow: true, logo)
       }
 
-      // Indicador de espaco reservado
+      // Espaco reservado real na base (NBR 12225:2004 3, NOTA)
       #v(0.3em)
       #line(length: 100%, stroke: 0.3pt + gray)
-      #text(size: 5pt, fill: gray)[30mm]
+      #box(width: 100%, height: espaco-reservado, align(center + horizon, text(size: 5pt, fill: gray)[#espaco-reservado]))
     ]
   }
 }

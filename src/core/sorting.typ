@@ -117,9 +117,33 @@
 /// #remove-initial-article("The book") // Retorna "book"
 /// #remove-initial-article("L'enfant créateur") // Retorna "enfant créateur"
 /// ```
-#let remove-initial-article(text, keep-articles-in-names: false) = {
+// Converte numeral romano canonico em maiusculas (I..MMMCMXCIX) para inteiro, ou none.
+// Usado na palavra inicial de entradas com >= 2 palavras (ex.: "III seculos", "I Congresso",
+// NBR 6033 3.5.1), sem afetar iniciais com ponto ("C. Alves") nem palavras isoladas.
+#let _romano-para-int(word) = {
+  if word.len() == 0 or word != upper(word) { return none }
+  if word.match(regex("^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$")) == none {
+    return none
+  }
+  let vals = ("I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000)
+  let chars = word.clusters()
+  let total = 0
+  for i in range(chars.len()) {
+    let v = vals.at(chars.at(i))
+    let nxt = if i + 1 < chars.len() { vals.at(chars.at(i + 1)) } else { 0 }
+    if v < nxt { total -= v } else { total += v }
+  }
+  total
+}
+
+#let remove-initial-article(text, keep-articles-in-names: true) = {
   let words = text.split(" ")
   if words.len() == 0 { return text }
+
+  // Numeral romano inicial ("I Congresso", "III seculos") nao e artigo (NBR 6033 3.5.1)
+  if words.len() > 1 and _romano-para-int(words.at(0)) != none {
+    return text
+  }
 
   // Artigo ligado a palavra seguinte por apostrofo ou hifen: l'enfant, al-Khwarizmi
   let glued = words.at(0).match(regex("^([^'’\-]+['’\-])(.+)$"))
@@ -135,24 +159,24 @@
 
   // Verifica se primeira palavra e um artigo
   if first-word in all-articles {
-    // "La Fontaine, Jean de": artigo estrangeiro + uma palavra + virgula = sobrenome
+    // Artigo sozinho (verbete de uma palavra) nao e removido
+    if words.len() == 1 { return text }
     let portugues-ou-ingles = ("o", "a", "os", "as", "um", "uma", "uns", "umas", "the", "an")
-    if words.len() > 1 and words.at(1).ends-with(",") and first-word not in portugues-ou-ingles {
-      return text
-    }
-    // Se deve manter artigos em nomes proprios, verifica se segunda palavra comeca com maiuscula
-    if keep-articles-in-names and words.len() > 1 {
-      let second-word = words.at(1)
-      if second-word.len() > 0 {
-        let first-char = second-word.at(0)
-        // Se segunda palavra comeca com maiuscula, pode ser nome proprio - manter artigo
-        if first-char == upper(first-char) and first-char != lower(first-char) {
-          return text
+    // "La Fontaine, Jean de" ou "La Rochefoucault": artigo estrangeiro + palavra com maiuscula
+    if first-word not in portugues-ou-ingles {
+      if words.at(1).ends-with(",") {
+        return text
+      }
+      if keep-articles-in-names {
+        let second-word = words.at(1)
+        if second-word.len() > 0 {
+          let first-char = second-word.clusters().at(0)
+          if first-char == upper(first-char) and first-char != lower(first-char) {
+            return text
+          }
         }
       }
     }
-    // Artigo sozinho (verbete de uma palavra) nao e removido
-    if words.len() == 1 { return text }
     // Remove o artigo
     words.slice(1).join(" ")
   } else {
@@ -203,7 +227,7 @@
 /// #("Zebra", "Álvaro", "asa", "ASA", "8º", "8", "9").sorted(key: sort-key)
 /// // Resultado: ("8", "8º", "9", "Álvaro", "ASA", "asa", "Zebra")
 /// ```
-#let sort-key(text, ignore-articles: true, keep-articles-in-names: false) = {
+#let sort-key(text, ignore-articles: true, keep-articles-in-names: true) = {
   let result = text.trim()
 
   // Remove artigos iniciais se solicitado
@@ -214,6 +238,14 @@
   // Palavras com letra ou numero (as demais, so de simbolos, nao contam), para o desempate das siglas
   let words = result.split(regex("\s+")).filter(w => w.match(regex("[\p{L}\p{N}]")) != none)
   let flags = words.map(w => if _is-sigla(w) { "0" } else { "1" }).join()
+
+  // Numeral romano inicial em entrada de >= 2 palavras (NBR 6033 3.5.1: "III seculos", "I Congresso")
+  if words.len() >= 2 {
+    let rom = _romano-para-int(words.at(0))
+    if rom != none {
+      result = str(rom) + result.slice(words.at(0).len())
+    }
+  }
 
   // Numeros: 2 digitos com a quantidade de algarismos + algarismos sem zeros a esquerda
   // + 1 digito do ordinal (0 cardinal, 1 ponto, 2 º/ª/°, 3 st/nd/rd/th)
@@ -237,9 +269,16 @@
     }
   })
 
-  // Remove acentos e depois os simbolos; o espaco continua separando as palavras
-  result = remove-accents(result).replace(regex("[^\p{L}\p{N}\s]"), "")
-  result = result.split(regex("\s+")).filter(w => w != "").join(" ")
+  // Preserva hierarquia de separadores de entradas complexas (NBR 6033 2.4, 3.2.1, 4.3.2, 4.5):
+  // virgula (\u{02}) < subdivisao com traco (\u{03}) < parenteses (\u{04}) < ponto+espaco (\u{05}) < espaco (\u{20})
+  result = remove-accents(result)
+    .replace(regex("\s*,\s*"), "\u{02}")
+    .replace(regex("\s+[-–—]\s+"), "\u{03}")
+    .replace(regex("\s*\("), "\u{04}")
+    .replace(regex("\.\s+"), "\u{05}")
+    .replace(regex("[^\p{L}\p{N}\s\u{02}-\u{05}]"), "")
+    .replace(regex(" +"), " ")
+    .trim()
 
   result + "\u{1}" + flags
 }
@@ -249,6 +288,8 @@
 #let sort-initial(text, ignore-articles: true) = {
   let plain = text.trim()
   if ignore-articles { plain = remove-initial-article(plain) }
+  let parts = plain.split(regex("\s+")).filter(w => w != "")
+  if parts.len() >= 2 and _romano-para-int(parts.at(0)) != none { return "0-9" }
   let letter = remove-accents(plain).clusters().find(c => c.match(regex("^[\p{L}\p{N}]$")) != none)
   if letter == none { "" } else if letter.match(regex("^\p{N}$")) != none { "0-9" } else { upper(letter) }
 }
@@ -288,7 +329,7 @@
 /// #sort-alphabetically(lista)
 /// // Resultado: ("Arvore", "A casa", "O gato", "Zebra")
 /// ```
-#let sort-alphabetically(items, ignore-articles: true, key: none, keep-articles-in-names: false) = {
+#let sort-alphabetically(items, ignore-articles: true, key: none, keep-articles-in-names: true) = {
   if key != none {
     items.sorted(key: it => sort-key(key(it), ignore-articles: ignore-articles, keep-articles-in-names: keep-articles-in-names))
   } else {

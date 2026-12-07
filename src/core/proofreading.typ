@@ -9,6 +9,9 @@
 // "evitar sequencia de hifens" (alternativa ao sinal de "evitar brancos no
 // final de linha"); dos sinais com alternativa so um e implementado, como
 // a norma manda ("deve-se optar por um unico sinal").
+// Limitacao conhecida: as marcacoes automaticas na margem direita/esquerda com
+// barras verticais (NBR 6025 3.3-3.6) nao sao geradas automaticamente — o modulo
+// fornece os sinais inline no texto e `margin-note()` para posicionamento manual.
 
 // === Desenho dos sinais ===
 

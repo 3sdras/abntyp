@@ -1590,9 +1590,14 @@ def test_normas_auxiliares(tmpdir):
         assert "0,0" in full and "Sinais convencionais utilizados:" in full, "IBGE: sinais convencionais ausentes"
         # NBR 6025 legenda
         assert "Legenda de Símbolos de Revisão (NBR 6025:2002)" in full, "6025: legenda ausente"
-        # NBR 6034 índice: faixas consecutivas, volumes, remissivas ver / ver também e nota
-        for esperado in ("ÍNDICE DE ASSUNTOS", "Aleitamento, 1-3", "v. 2, 1; v. 3, 2", "Aviação ver Aeronáutica", "ver também Nutrição"):
+        # NBR 6034 índice: faixas consecutivas, volumes, remissivas ver / ver também, romano+arábico e content sob letra H
+        for esperado in ("ÍNDICE DE ASSUNTOS", "Aleitamento, 1-3", "v. 2, 1; v. 3, 2", "Aviação ver Aeronáutica", "ver também Nutrição", "Prefácio, i, 1", "Homo sapiens, i"):
             assert esperado in full, f"6034: '{esperado}' ausente no índice"
+        # Verifica que Homo sapiens está sob a letra H (não sob E de emph)
+        ix_page = next(p for p in pdf.pages if "ÍNDICE DE ASSUNTOS" in (p.extract_text() or ""))
+        ix_txt = ix_page.extract_text() or ""
+        assert "\nH\nHomo sapiens, i" in ix_txt or "H\nHomo sapiens, i" in ix_txt, \
+            f"6034 6.6: 'Homo sapiens' deveria aparecer sob a letra H:\n{ix_txt}"
         # NBR 12225 lombadas: penúltima página = descendente (2x29.7cm), última = horizontal (4x29.7cm)
         p_desc = pdf.pages[-2]
         p_horiz = pdf.pages[-1]
@@ -1616,6 +1621,12 @@ def test_normas_auxiliares(tmpdir):
 
     _must_fail('#lombada(titulo: "T", orientacao: "vertical")\n', "orientacao", "lombada_orient_invalida")
     _must_fail('#access-date(15, 1, 26)\n', "quatro digitos", "access_date_ano_2dig")
+    _must_fail('#display-issn("0317-8472")\n', "ISSN", "display_issn_invalido")
+    _must_fail('#issn-meta-tag("0317-847")\n', "ISSN", "issn_meta_invalido")
+    _must_fail('#display-isbn("978-85-7777-777-9")\n', "ISBN", "display_isbn_invalido")
+    _must_fail('#ref-isbn("978-85-7777-777-9")\n', "ISBN", "ref_isbn_invalido")
+    _must_fail('#idx("Aviação")\n#indice(rotulo-tipo: "DE ASSUNTOS", entradas-ver: (index-see("Aviação", "Aeronáutica"),))\n', "remissiva 'ver'", "indice_ver_com_paginas")
+    _must_fail('#idx("A")\n#indice()\n', "função e/ou conteúdo", "indice_titulo_generico")
 
     print("  [OK] aux_normas.typ (NBR 6034, 12225, 6025, 6033, 6032, 5892, ISO 2108, 10525 e IBGE)")
 

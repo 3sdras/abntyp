@@ -63,13 +63,36 @@
 /// #validate-isbn("978-0-11-000222-4") // true
 /// #validate-isbn("978-0-11-000222-5") // false
 /// ```
-#let validate-isbn(isbn) = {
-  // Remove hifens e espacos
-  let clean = isbn.replace(regex("[^0-9]"), "")
+// Limpa string de ISBN-13/ISBN-10/ISSN rejeitando caracteres estranhos no meio
+// (ex.: letras soltas como "978a85b..."). Aceita prefixo opcional "ISBN"/"ISSN",
+// digitos, hifens e espacos.
+#let _limpar-isbn13(isbn) = {
+  if type(isbn) != str { return none }
+  let t = isbn.trim().replace(regex("(?i)^ISBN(?:-13)?\s+"), "")
+  if t.match(regex("^[0-9\-\s]+$")) == none { return none }
+  let clean = t.replace(regex("[\-\s]"), "")
+  if clean.len() == 13 { clean } else { none }
+}
 
-  if clean.len() != 13 {
-    return false
-  }
+#let _limpar-isbn10(isbn) = {
+  if type(isbn) != str { return none }
+  let t = isbn.trim().replace(regex("(?i)^ISBN(?:-10)?\s+"), "")
+  if t.match(regex("^[0-9\-\s]+[0-9Xx]$")) == none { return none }
+  let clean = t.replace(regex("[\-\s]"), "")
+  if clean.len() == 10 and clean.slice(0, 9).match(regex("^[0-9]{9}$")) != none { clean } else { none }
+}
+
+#let _limpar-issn(issn) = {
+  if type(issn) != str { return none }
+  let t = issn.trim().replace(regex("(?i)^ISSN\s+"), "")
+  if t.match(regex("^[0-9\-\s]+[0-9Xx]$")) == none { return none }
+  let clean = t.replace(regex("[\-\s]"), "")
+  if clean.len() == 8 and clean.slice(0, 7).match(regex("^[0-9]{7}$")) != none { clean } else { none }
+}
+
+#let validate-isbn(isbn) = {
+  let clean = _limpar-isbn13(isbn)
+  if clean == none { return false }
 
   if clean.slice(0, 3) not in ("978", "979") {
     return false
@@ -93,11 +116,8 @@
 ///
 /// Retorna: true se valido
 #let validate-isbn10(isbn) = {
-  let clean = isbn.replace(regex("[^0-9Xx]"), "")
-
-  if clean.len() != 10 or clean.slice(0, 9).match(regex("^[0-9]{9}$")) == none {
-    return false
-  }
+  let clean = _limpar-isbn10(isbn)
+  if clean == none { return false }
 
   let sum = 0
   for i in range(10) {
@@ -113,21 +133,19 @@
 /// Converte ISBN-10 para ISBN-13
 ///
 /// Parametros:
-/// - isbn10: ISBN de 10 digitos
+/// - isbn10: ISBN de 10 digitos valido
 ///
-/// Retorna: ISBN-13 como string de 13 digitos, sem hifens (none se nao tiver 10 digitos)
+/// Retorna: ISBN-13 como string de 13 digitos, sem hifens (none se invalido)
 ///
 /// Exemplo:
 /// ```typst
 /// #isbn10-to-isbn13("0-393-04002-X") // "9780393040029"
 /// ```
 #let isbn10-to-isbn13(isbn10) = {
-  // Remove formatacao
-  let clean = isbn10.replace(regex("[^0-9Xx]"), "")
-
-  if clean.len() != 10 {
+  if not validate-isbn10(isbn10) {
     return none
   }
+  let clean = _limpar-isbn10(isbn10)
 
   // Pega os 9 primeiros digitos (ignora digito verificador antigo)
   let base = "978" + clean.slice(0, 9)
@@ -161,6 +179,25 @@
 /// #format-isbn("9788577777778", group: "85", registrant-len: 4, publication-len: 3)
 /// // "978-85-7777-777-8"
 /// ```
+// Comprimento do elemento de grupo de registro pela tabela D.2 da NBR ISO 2108:2006
+// (para o prefixo 978; 979 usa 2 digitos para 10-12 ou 1 digito para 8).
+#let _isbn-group-len(prefix, after-prefix) = {
+  if prefix == "978" {
+    let d1 = int(after-prefix.slice(0, 1))
+    if d1 <= 5 or d1 == 7 { return 1 }
+    let d2 = int(after-prefix.slice(0, 2))
+    if d2 == 65 or (d2 >= 80 and d2 <= 94) { return 2 }
+    let d3 = int(after-prefix.slice(0, 3))
+    if d3 >= 950 and d3 <= 989 { return 3 }
+    let d4 = int(after-prefix.slice(0, 4))
+    if d4 >= 9900 and d4 <= 9989 { return 4 }
+    return 5
+  } else {
+    let d1 = int(after-prefix.slice(0, 1))
+    if d1 == 8 { return 1 } else { return 2 }
+  }
+}
+
 #let format-isbn(isbn, group: none, registrant-len: 4, publication-len: auto) = {
   let clean = isbn.replace(regex("[^0-9]"), "")
 
@@ -168,66 +205,55 @@
     return isbn
   }
 
-  // Estrutura padrao: 978-XX-XXXX-XXX-X
-  // Prefixo (3) - Grupo (variavel) - Registrante (variavel) - Publicacao (variavel) - Check (1)
-
+  // Estrutura padrao: Prefixo (3) - Grupo (variavel) - Registrante (variavel) - Publicacao (variavel) - Check (1)
   let prefix = clean.slice(0, 3) // 978 ou 979
+  let group-len = if group != none { group.len() } else { _isbn-group-len(prefix, clean.slice(3)) }
+  let reg-len = if group != none { registrant-len } else { calc.min(registrant-len, 9 - group-len - 1) }
+  let pub-len = if publication-len == auto { 9 - group-len - reg-len } else { publication-len }
+  assert(
+    group-len + reg-len + pub-len == 9 and pub-len >= 1,
+    message: "format-isbn: grupo + registrante + publicacao devem somar 9 digitos (recebido: "
+      + str(group-len) + " + " + str(reg-len) + " + " + str(pub-len) + ")",
+  )
+  let start = 3
+  let g = clean.slice(start, start + group-len)
+  let r = clean.slice(start + group-len, start + group-len + reg-len)
+  let p = clean.slice(start + group-len + reg-len, 12)
+  let c = clean.slice(12, 13)
 
-  if group != none {
-    let group-len = group.len()
-    let pub-len = if publication-len == auto { 9 - group-len - registrant-len } else { publication-len }
-    assert(
-      group-len + registrant-len + pub-len == 9 and pub-len >= 1,
-      message: "format-isbn: grupo + registrante + publicacao devem somar 9 digitos (recebido: "
-        + str(group-len) + " + " + str(registrant-len) + " + " + str(pub-len) + ")",
-    )
-    let start = 3
-    let g = clean.slice(start, start + group-len)
-    let r = clean.slice(start + group-len, start + group-len + registrant-len)
-    let p = clean.slice(start + group-len + registrant-len, 12)
-    let c = clean.slice(12, 13)
-
-    prefix + "-" + g + "-" + r + "-" + p + "-" + c
-  } else {
-    // Formatacao generica
-    prefix + "-" + clean.slice(3, 5) + "-" + clean.slice(5, 9) + "-" + clean.slice(9, 12) + "-" + clean.slice(12, 13)
-  }
+  prefix + "-" + g + "-" + r + "-" + p + "-" + c
 }
 
-/// Exibe ISBN formatado conforme NBR ISO 2108:2006
-///
-/// Parametros:
-/// - isbn: numero ISBN (com ou sem hifens)
-/// - format: formato de exibicao (true para exibir "ISBN" antes do numero)
-/// - product-form: forma do produto (opcional, ex: "brochura", "e-book")
-///
-/// ISBN de 10 digitos (NBR ISO 2108, F.4.3): com `format: true` sai identificado como
-/// "ISBN-10" e acompanhado do ISBN de 13 digitos (se o de 10 for valido).
-///
-/// Exemplo:
-/// ```typst
-/// #display-isbn("978-85-1234-567-3")
-/// // ISBN 978-85-1234-567-3
-///
-/// #display-isbn("978-85-1234-567-3", product-form: "e-book")
-/// // ISBN 978-85-1234-567-3 (e-book)
-///
-/// #display-isbn("0-393-04002-X")
-/// // ISBN-10 0-393-04002-X; ISBN-13 978-0-393-04002-9
-/// ```
-#let display-isbn(isbn, format: true, product-form: none) = {
-  let is-isbn10 = isbn.replace(regex("[^0-9Xx]"), "").len() == 10
-  let result = if format and is-isbn10 { "ISBN-10 " } else if format { "ISBN " } else { "" }
-  result += isbn
+#let _exigir-isbn(isbn, fn) = {
+  assert(
+    validate-isbn(isbn) or validate-isbn10(isbn),
+    message: fn + "(): ISBN \"" + str(isbn) + "\" inválido (NBR ISO 2108:2006 4.1 / C.4: verifique os dígitos e o dígito verificador).",
+  )
+}
 
-  if format and is-isbn10 and validate-isbn10(isbn) {
-    // Mesmos hifens do ISBN-10, com o prefixo 978 e o novo digito verificador
-    let isbn13 = isbn10-to-isbn13(isbn)
-    result += "; ISBN-13 " + if isbn.contains("-") {
-      "978-" + isbn.slice(0, isbn.len() - 1) + isbn13.last()
-    } else {
-      isbn13
+#let display-isbn(isbn, format: true, product-form: none) = {
+  _exigir-isbn(isbn, "display-isbn")
+  let clean10 = _limpar-isbn10(isbn)
+  let is-isbn10 = clean10 != none
+  // Normaliza espacos separadores para hifens (NBR ISO 2108:2006 4.1 exige hifens)
+  let texto-norm = isbn.trim().replace(regex("(?i)^ISBN(?:-1[03])?\s+"), "").replace(regex("\s+"), "-")
+  let exibido = if is-isbn10 {
+    if texto-norm.contains("-") { texto-norm } else {
+      let g = _isbn-group-len("978", clean10)
+      let reg = calc.min(3, 9 - g - 1)
+      clean10.slice(0, g) + "-" + clean10.slice(g, g + reg) + "-" + clean10.slice(g + reg, 9) + "-" + upper(clean10.slice(9, 10))
     }
+  } else {
+    if texto-norm.contains("-") { texto-norm } else { format-isbn(texto-norm) }
+  }
+
+  let result = if format and is-isbn10 { "ISBN-10 " } else if format { "ISBN " } else { "" }
+  result += exibido
+
+  if format and is-isbn10 {
+    // Mesmos hifens do ISBN-10, com o prefixo 978 e o novo digito verificador (ISO 2108 F.4.3)
+    let isbn13 = isbn10-to-isbn13(isbn)
+    result += "; ISBN-13 978-" + exibido.slice(0, exibido.len() - 1) + isbn13.last()
   }
 
   if product-form != none {
@@ -255,7 +281,7 @@
   set par(first-line-indent: 0pt)
 
   for (isbn, form) in isbns {
-    [ISBN #isbn (#form) \ ]
+    [#display-isbn(isbn, product-form: form) \ ]
   }
 }
 
@@ -326,17 +352,20 @@
 /// #validate-issn("0317-8472") // false
 /// ```
 #let validate-issn(issn) = {
-  // Remove hifens e espacos
-  let clean = issn.replace(regex("[^0-9Xx]"), "")
-
-  if clean.len() != 8 or clean.slice(0, 7).match(regex("^[0-9]{7}$")) == none {
-    return false
-  }
+  let clean = _limpar-issn(issn)
+  if clean == none { return false }
 
   let calculated = issn-check-digit(clean.slice(0, 7))
   let provided = upper(clean.at(7))
 
   upper(calculated) == provided
+}
+
+#let _exigir-issn(issn, fn) = {
+  assert(
+    validate-issn(issn),
+    message: fn + "(): ISSN \"" + str(issn) + "\" inválido (NBR 10525:2005 4 / 6.1: 8 caracteres XXXX-XXXX com dígito verificador correto).",
+  )
 }
 
 /// Formata ISSN com hifen
@@ -351,9 +380,8 @@
 /// #format-issn("03178471") // "0317-8471"
 /// ```
 #let format-issn(issn) = {
-  let clean = issn.replace(regex("[^0-9Xx]"), "")
-
-  if clean.len() != 8 {
+  let clean = _limpar-issn(issn)
+  if clean == none {
     return issn
   }
 
@@ -363,7 +391,7 @@
 /// Exibe ISSN formatado conforme NBR 10525:2005
 ///
 /// Parametros:
-/// - issn: numero ISSN (com ou sem hifen)
+/// - issn: numero ISSN (com ou sem hifen; validado conforme NBR 10525)
 /// - format: se true, exibe "ISSN" antes do numero
 ///
 /// Exemplo:
@@ -372,6 +400,7 @@
 /// // ISSN 0317-8471
 /// ```
 #let display-issn(issn, format: true) = {
+  _exigir-issn(issn, "display-issn")
   let formatted = format-issn(issn)
   if format {
     "ISSN " + formatted
@@ -384,16 +413,17 @@
 /// Conforme NBR 10525:2005 secao 6.6
 ///
 /// Parametros:
-/// - issn: numero ISSN
+/// - issn: numero ISSN (validado conforme NBR 10525)
 ///
 /// Retorna: string com meta tag HTML
 ///
 /// Exemplo:
 /// ```typst
-/// #issn-meta-tag("1234-5678")
-/// // <META SCHEME="ISSN" NAME="identifier" CONTENT="1234-5678">
+/// #issn-meta-tag("0317-8471")
+/// // <META SCHEME="ISSN" NAME="identifier" CONTENT="0317-8471">
 /// ```
 #let issn-meta-tag(issn) = {
+  _exigir-issn(issn, "issn-meta-tag")
   let formatted = format-issn(issn)
   "<META SCHEME=\"ISSN\" NAME=\"identifier\" CONTENT=\"" + formatted + "\">"
 }
@@ -401,7 +431,7 @@
 /// Cria bloco de ISSN para ficha catalografica ou capa
 ///
 /// Parametros:
-/// - issn: numero ISSN principal
+/// - issn: numero ISSN principal (validado conforme NBR 10525)
 /// - title-key: titulo-chave (opcional)
 /// - support: suporte (impresso, online, CD-ROM)
 ///
@@ -414,6 +444,7 @@
 /// )
 /// ```
 #let issn-block(issn, title-key: none, support: none) = {
+  _exigir-issn(issn, "issn-block")
   set par(first-line-indent: 0pt)
 
   [ISSN #format-issn(issn)]
@@ -445,6 +476,7 @@
   set par(first-line-indent: 0pt)
 
   for (issn, support) in issns {
+    _exigir-issn(issn, "issn-multiple")
     [ISSN #format-issn(issn) (#support) \ ]
   }
 }
@@ -454,25 +486,15 @@
 // ============================================================================
 
 /// Adiciona ISBN a referencia de livro
-/// Conforme NBR 6023
-///
-/// Exemplo:
-/// ```typst
-/// SILVA, Maria. *Manual de normas ABNT*. 2. ed. Sao Paulo: Atlas, 2023. #ref-isbn("978-85-1234-567-3")
-/// ```
+/// Conforme NBR 6023 e NBR ISO 2108
 #let ref-isbn(isbn) = {
-  [ISBN #isbn.]
+  [#display-isbn(isbn).]
 }
 
 /// Adiciona ISSN a referencia de periodico
-/// Conforme NBR 6023
-///
-/// Exemplo:
-/// ```typst
-/// CIENCIA DA INFORMACAO. Brasilia: IBICT, 1972-. #ref-issn("0100-1965")
-/// ```
+/// Conforme NBR 6023 e NBR 10525
 #let ref-issn(issn) = {
-  [ISSN #format-issn(issn).]
+  [#display-issn(issn).]
 }
 
 // ============================================================================

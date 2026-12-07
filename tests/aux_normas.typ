@@ -12,6 +12,28 @@
   assert.eq(ordenado, ("8", "8.", "8º", "8th", "9", "Álvaro", "ASA", "asa", "A casa", "O gato", "Monte Alegre", "Monteiro", "Zebra"))
   assert.eq(remove-initial-article("L'enfant créateur"), "enfant créateur")
   assert.eq(remove-initial-article("La Fontaine, Jean de"), "La Fontaine, Jean de")
+  assert.eq(remove-initial-article("La Rochefoucault"), "La Rochefoucault")
+  assert.eq(remove-initial-article("The Radio City Music Hall"), "Radio City Music Hall")
+  // 3.5.1 numerais romanos iniciais precedem letras e "I Congresso" nao perde o "I"
+  assert.eq(
+    sort-alphabetically(("A é a primeira letra", "10 ways to become rich", "III séculos de literatura", "I Congresso")),
+    ("I Congresso", "III séculos de literatura", "10 ways to become rich", "A é a primeira letra"),
+  )
+  assert.eq(sort-initial("I Congresso"), "0-9")
+  assert.eq(sort-initial("III séculos de literatura"), "0-9")
+  // 2.4 / 3.2.1 / 4.3.2 / 4.5 entradas complexas
+  assert.eq(
+    sort-alphabetically(("DeAndrea", "De Kleine Aard", "DE Andrea", "De, S.C.")),
+    ("De, S.C.", "DE Andrea", "De Kleine Aard", "DeAndrea"),
+  )
+  assert.eq(
+    sort-alphabetically(("Smith, Graham O.", "Smith, Graham, Solicitor", "Smith, Graham, 1942")),
+    ("Smith, Graham, 1942", "Smith, Graham, Solicitor", "Smith, Graham O."),
+  )
+  assert.eq(
+    sort-alphabetically(("Caça submarina", "Caça. Material de", "Caça (animais)", "Caça - Brasil", "Caça - Bibliografia", "Caça")),
+    ("Caça", "Caça - Bibliografia", "Caça - Brasil", "Caça (animais)", "Caça. Material de", "Caça submarina"),
+  )
   // 4.2 entradas homógrafas: autor pessoal < entidade < assunto < título
   let hom = sort-homographs((
     make-entry("Brasil, país do futuro", entry-type: entry-types.title),
@@ -50,19 +72,34 @@
   assert(validate-isbn("978-0-11-000222-4"))
   assert(not validate-isbn("978-0-11-000222-5"))
   assert(not validate-isbn("123-0-11-000222-4")) // prefixo inválido
+  assert(not validate-isbn("978a0b11c000222d4")) // letras soltas no meio
   assert(validate-isbn10("0-393-04002-X"))
   assert(not validate-isbn10("0-39X-04002-0")) // X no meio -> false, não panic
   assert.eq(isbn10-to-isbn13("0-393-04002-X"), "9780393040029")
+  assert.eq(isbn10-to-isbn13("03930X002X"), none)
+  assert.eq(display-isbn("039304002X"), "ISBN-10 0-393-04002-X; ISBN-13 978-0-393-04002-9")
+  assert.eq(display-isbn("0 393 04002 X"), "ISBN-10 0-393-04002-X; ISBN-13 978-0-393-04002-9")
+  assert.eq(format-isbn("9780393040029"), "978-0-3930-4002-9")
   assert(validate-issn("0317-8471"))
   assert(validate-issn("1050-124X"))
   assert(not validate-issn("0317-8472"))
   assert(not validate-issn("123X-5678")) // X no meio -> false, não panic
+  assert(not validate-issn("0317a8471")) // letra solta no meio
   assert.eq(display-issn("1050124x"), "ISSN 1050-124X")
 }
 
 // === 5. Saída visual: 5892 + IBGE + 6025 + 6034 + 12225 ===
-#set page(paper: "a4", margin: (top: 3cm, bottom: 2cm, left: 3cm, right: 2cm))
+#set page(paper: "a4", margin: (top: 3cm, bottom: 2cm, left: 3cm, right: 2cm), numbering: "i")
 #set text(size: 12pt)
+
+// Página romana "i" (para testar 6034 3.5: não fundir "i" com "1")
+Prefácio preliminar.
+#idx("Prefácio")
+#idx([_Homo sapiens_])
+
+#pagebreak()
+#set page(numbering: "1")
+#counter(page).update(1)
 
 = Datas, Identificadores e Tabela IBGE
 
@@ -72,6 +109,7 @@ Detalhe: #format-date-time(30, 6, 1954, 12, 21, second: 32.3). \
 Século: #format-century(20) (#format-century(20, abbreviated: true)) | Milênio: #format-millennium(2, bc: true, abbreviated: true). \
 Acesso: #access-date(15, 1, 2026)
 
+#idx("Prefácio")
 #idx("Aleitamento")
 #idx("Idade Média", volume: 2)
 #idx("Monografia", subtermo: "definição")

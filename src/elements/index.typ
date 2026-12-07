@@ -13,6 +13,7 @@
 // - Quanto ao enfoque: especial (autores, assuntos, titulos, etc.) ou geral
 
 #import "../core/sorting.typ": sort-key, sort-initial
+#import "abstract.typ": _texto-plano
 
 /// Estado para armazenar entradas do indice
 #let index-entries = state("abnt-index-entries", ())
@@ -33,8 +34,8 @@
 /// A #idx("algoritmo") e uma sequencia de instrucoes...
 /// #idx("algoritmo", subtermo: "de ordenacao")[Quicksort] e eficiente...
 /// ```
-#let idx(termo, subtermo: none, subsubtermo: none, exibicao: none, volume: none) = {
-  // Registrar entrada
+#let idx(termo, subtermo: none, subsubtermo: none, exibicao: none, volume: none, categoria: none) = {
+  // Registrar entrada (guarda tambem o formato de numeracao da pagina, ex.: "i" vs "1", NBR 6034 3.5)
   context {
     let current-page = counter(page).get().first()
     let entry = (
@@ -42,7 +43,9 @@
       subterm: subtermo,
       subsubterm: subsubtermo,
       page: current-page,
+      page-fmt: page.numbering,
       volume: volume,
+      categoria: categoria,
     )
     index-entries.update(entries => entries + (entry,))
   }
@@ -55,7 +58,7 @@
 
 /// Cria uma entrada de indice sem exibir texto
 /// Use quando quiser indexar um termo que ja aparece no texto
-#let index-entry(termo, subtermo: none, subsubtermo: none, volume: none) = {
+#let index-entry(termo, subtermo: none, subsubtermo: none, volume: none, categoria: none) = {
   context {
     let current-page = counter(page).get().first()
     let entry = (
@@ -63,7 +66,9 @@
       subterm: subtermo,
       subsubterm: subsubtermo,
       page: current-page,
+      page-fmt: page.numbering,
       volume: volume,
+      categoria: categoria,
     )
     index-entries.update(entries => entries + (entry,))
   }
@@ -153,6 +158,10 @@
   canto: none,
 ) = {
   assert(canto in (none, "letras", "entradas"), message: "indice(canto:) aceita none, \"letras\" ou \"entradas\"")
+  assert(
+    titulo in (none, "") or rotulo-tipo != none or upper(if type(titulo) == str { titulo } else { _texto-plano(titulo) }).trim() not in ("ÍNDICE", "INDICE"),
+    message: "indice(): o título do índice deve definir sua função e/ou conteúdo (NBR 6034:2004 6.4); informe `rotulo-tipo` (ex.: \"DE ASSUNTOS\"), um `titulo` específico ou use `indice-assuntos()` / `indice-geral()`.",
+  )
   let corpo = {
   // Titulo do indice (`none` ou "" nao imprime titulo nem o vao dele)
   if titulo not in (none, "") {
@@ -179,18 +188,29 @@
   context {
     let entries = index-entries.final()
 
-    // Chave de agrupamento e de ordem (NBR 6033): sem distincao de caixa e de acento
-    // (content vira string pelo repr). A entrada mostra a 1a grafia registrada.
-    let key-of = x => sort-key(if type(x) == str { x } else { repr(x) })
-    let label-of = x => if type(x) == str { x } else { repr(x) }
+    // Chave de agrupamento e de ordem (NBR 6033): sem distincao de caixa e de acento.
+    // Extrai o texto plano de `content` formatado (ex.: [_Homo sapiens_] -> "Homo sapiens").
+    let plain-of = x => if type(x) == str { x } else { _texto-plano(x) }
+    let key-of = x => sort-key(plain-of(x))
+    let label-of = x => plain-of(x)
 
     // Agrupar entradas por termo
     let grouped = (:)
     for entry in entries {
-      let pagina = (volume: entry.at("volume", default: none), pagina: entry.page)
+      let pagina = (
+        volume: entry.at("volume", default: none),
+        fmt: entry.at("page-fmt", default: none),
+        pagina: entry.page,
+      )
       let term-key = key-of(entry.term)
       if term-key not in grouped {
-        grouped.insert(term-key, (term: entry.term, label: label-of(entry.term), pages: (), subterms: (:)))
+        grouped.insert(term-key, (
+          term: entry.term,
+          label: label-of(entry.term),
+          categoria: entry.at("categoria", default: none),
+          pages: (),
+          subterms: (:),
+        ))
       }
 
       if entry.subterm != none {
@@ -217,7 +237,7 @@
     // Remissivas de termos sem entrada propria tambem sao listadas (NBR 6034, 6.10 e 6.11)
     for entry in entradas-ver + entradas-ver-tambem {
       if type(entry) == dictionary and key-of(entry.from) not in grouped {
-        grouped.insert(key-of(entry.from), (term: entry.from, label: label-of(entry.from), pages: (), subterms: (:)))
+        grouped.insert(key-of(entry.from), (term: entry.from, label: label-of(entry.from), categoria: none, pages: (), subterms: (:)))
       }
     }
 
@@ -253,32 +273,35 @@
       }
     }
 
-    // Funcao para formatar paginas: por volume (NBR 6034, 6.12 c), na ordem em que os
-    // volumes aparecem; sem volume saem so as paginas
+    // Funcao para formatar paginas: por (volume, formato de numeracao) (NBR 6034, 3.5 e 6.12),
+    // preservando paginacao romana ("i-iii") separada da arabica ("1-3").
+    let format-num(n, fmt) = if fmt != none { numbering(fmt, n) } else { str(n) }
     let format-pages = itens => {
       let volumes = itens.map(x => x.volume).dedup()
       volumes.map(volume => {
-        // Remover duplicatas e ordenar
-        let unique = itens.filter(x => x.volume == volume).map(x => x.pagina).dedup().sorted()
+        let do-vol = itens.filter(x => x.volume == volume)
+        let fmts = do-vol.map(x => x.fmt).dedup()
+        let grupos = fmts.map(fmt => {
+          let unique = do-vol.filter(x => x.fmt == fmt).map(x => x.pagina).dedup().sorted()
+          let result = ()
+          let start = unique.at(0)
+          let end = start
 
-        // Agrupar paginas consecutivas
-        let result = ()
-        let start = unique.at(0)
-        let end = start
-
-        for i in range(1, unique.len()) {
-          let page = unique.at(i)
-          if page == end + 1 {
-            end = page
-          } else {
-            result.push(if start == end { str(start) } else { str(start) + "-" + str(end) })
-            start = page
-            end = page
+          for i in range(1, unique.len()) {
+            let p = unique.at(i)
+            if p == end + 1 {
+              end = p
+            } else {
+              result.push(if start == end { format-num(start, fmt) } else { format-num(start, fmt) + "-" + format-num(end, fmt) })
+              start = p
+              end = p
+            }
           }
-        }
-        result.push(if start == end { str(start) } else { str(start) + "-" + str(end) })
+          result.push(if start == end { format-num(start, fmt) } else { format-num(start, fmt) + "-" + format-num(end, fmt) })
+          result.join(", ")
+        })
 
-        let paginas = result.join(", ")
+        let paginas = grupos.join(", ")
         if volume == none { paginas }
         else if type(volume) == int { "v. " + str(volume) + ", " + paginas }
         else { volume + ", " + paginas }
@@ -295,16 +318,30 @@
       linebreak()
     }
 
+    // Diferenciacao grafica por categoria no indice geral (NBR 6034:2004 6.6)
+    let estilo-termo(data) = {
+      let cat = data.at("categoria", default: none)
+      if cat == "autor" { upper(data.term) }
+      else if cat == "titulo" { emph(data.term) }
+      else if cat == "entidade" { strong(data.term) }
+      else { data.term }
+    }
+
     // Linhas de um termo: (recuo, texto, cab). `cab` e o que se repete no alto da coluna
     // quando a linha abre coluna ou pagina nova: o cabecalho e, se for o caso, o
     // subcabecalho, com "continuacao" (6.8)
     let linhas-de = (term-key, data) => {
-      let continua = (0em, [#data.term #emph[(continuação)]])
+      let termo-fmt = estilo-termo(data)
+      let continua = (0em, [#termo-fmt #emph[(continuação)]])
       let ls = ()
       if term-key in see-map {
-        ls.push((recuo: 0em, texto: [#data.term #emph[ver] #see-map.at(term-key)], cab: ()))
+        assert(
+          data.pages.len() == 0 and data.subterms.len() == 0,
+          message: "indice(): o cabeçalho \"" + data.label + "\" possui entradas no texto e também remissiva 'ver' (NBR 6034:2004 3.7.1 / 6.10: 'ver' elimina a forma; use 'ver também' ou remova as entradas).",
+        )
+        ls.push((recuo: 0em, texto: [#termo-fmt #emph[ver] #see-map.at(term-key)], cab: ()))
       } else {
-        ls.push((recuo: 0em, texto: [#data.term#if data.pages.len() > 0 [, #format-pages(data.pages)]], cab: ()))
+        ls.push((recuo: 0em, texto: [#termo-fmt#if data.pages.len() > 0 [, #format-pages(data.pages)]], cab: ()))
         for subterm-key in data.subterms.keys().sorted() {
           let sub-data = data.subterms.at(subterm-key)
           ls.push((
@@ -442,14 +479,15 @@
   )
 }
 
-/// Indice geral (combina categorias)
+/// Indice geral (combina categorias; use `categoria: "autor" | "titulo" | "entidade" | "assunto"`
+/// em `idx()` para diferenciacao grafica conforme NBR 6034:2004 6.6)
 #let indice-geral(
   entradas-ver: (),
   entradas-ver-tambem: (),
   colunas: 2,
 ) = {
   indice(
-    rotulo-tipo: none,
+    rotulo-tipo: "GERAL",
     entradas-ver: entradas-ver,
     entradas-ver-tambem: entradas-ver-tambem,
     colunas: colunas,
