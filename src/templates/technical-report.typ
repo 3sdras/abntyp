@@ -201,7 +201,7 @@
 
   // Frente-verso e página inicial: os elementos pré-textuais consultam estes estados
   abnt-frente-verso.update(frente-verso)
-  if pagina-inicial != none { abnt-pagina-inicial.update(pagina-inicial) }
+  if pagina-inicial != none { abnt-definir-pagina-inicial(pagina-inicial, frente-verso: frente-verso) }
 
   // Dados que report-cover e report-title-page usam como padrão
   _relatorio-dados.update((
@@ -381,7 +381,9 @@
 ) = {
   set page(numbering: none)
   abre-anverso()
-  if pagina-inicial != none { abnt-pagina-inicial.update(pagina-inicial) }
+  if pagina-inicial != none {
+    context abnt-definir-pagina-inicial(pagina-inicial, frente-verso: abnt-frente-verso.get())
+  }
   marcar-folha-rosto()
   set align(center)
 

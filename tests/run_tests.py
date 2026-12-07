@@ -660,6 +660,23 @@ def test_nbr15287_projeto(tmpdir):
             tl = next(l for l in all_lines if l["text"] == titulo)
             assert approx((tl["x0"] + tl["x1"]) / 2, 311.8, 1.5), f"15287 5.2.3 '{titulo}' não centralizado: {tl}"
 
+        # 5.4 / 6024 4.2: recursos() sem valores sai como alíneas a), b)
+        assert "a) Servidor" in full_text and "b) Licença" in full_text, "15287 5.4: recursos() sem valores deve usar alíneas"
+
+    # 5.3: pagina-inicial par em frente-verso é recusada (anverso de novo volume é sempre ímpar)
+    with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_15287_par_", suffix=".typ", delete=False) as f:
+        f.write('#import "/lib.typ": *\n#show: projeto-pesquisa.with(frente-verso: true, pagina-inicial: 22)\n#project-title-page()\n= Intro\nTexto.\n')
+        src_par = f.name
+    try:
+        res_par = subprocess.run(
+            ["typst", "compile", "--root", ROOT, src_par, os.path.join(tmpdir, "bad_par.pdf")],
+            capture_output=True, text=True,
+        )
+    finally:
+        os.unlink(src_par)
+    assert res_par.returncode != 0 and "ímpar" in res_par.stderr, \
+        f"15287 5.3: pagina-inicial par em frente-verso deveria falhar:\n{res_par.stderr}"
+
     print("  [OK] nbr15287_projeto.typ")
 
 def test_examples(tmpdir):

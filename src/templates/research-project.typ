@@ -114,7 +114,7 @@
   set page(margin: abnt-margens(frente-verso))
 
   // Numero de pagina a partir da primeira secao primaria numerada (15287 5.3)
-  abnt-pagina-inicial.update(pagina-inicial)
+  abnt-definir-pagina-inicial(pagina-inicial, frente-verso: frente-verso)
   set page(header: abnt-numero-pagina(paginacao: paginacao, frente-verso: frente-verso))
 
   // Equacoes destacadas numeradas com algarismos arabicos entre parenteses a direita (15287 5.7)
@@ -453,8 +453,8 @@
         table.hline(stroke: 1pt),
       )
     } else {
-      // Lista simples
-      list(..itens)
+      // Lista em alíneas conforme NBR 6024:2012 4.2 (exigida pela NBR 15287:2025 5.4)
+      enum(..itens)
     }
   }
 }

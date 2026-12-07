@@ -78,7 +78,7 @@
 
   // Frente-verso, página inicial e paginação automática: elementos consultam estes estados
   abnt-frente-verso.update(frente-verso)
-  abnt-pagina-inicial.update(pagina-inicial)
+  abnt-definir-pagina-inicial(pagina-inicial, frente-verso: frente-verso)
   abnt-paginacao-auto.update(paginacao != "nenhuma")
 
   // Conteúdo

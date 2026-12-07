@@ -89,6 +89,19 @@
 /// NBR 14724:2024 5.3).
 #let abnt-pagina-inicial = state("abnt-pagina-inicial", 1)
 
+/// Define `abnt-pagina-inicial`, recusando número par em frente-verso (o anverso de
+/// um novo volume é sempre ímpar, pois o verso da última folha do volume anterior conta).
+#let abnt-definir-pagina-inicial(pagina-inicial, frente-verso: false) = {
+  assert(
+    type(pagina-inicial) == int and pagina-inicial >= 1,
+    message: "pagina-inicial deve ser um inteiro >= 1",
+  )
+  if frente-verso and calc.even(pagina-inicial) {
+    panic("pagina-inicial (" + str(pagina-inicial) + ") deve ser ímpar em impressão frente-verso: o anverso do novo volume segue o verso (par) da última folha do volume anterior.")
+  }
+  abnt-pagina-inicial.update(pagina-inicial)
+}
+
 /// Fator de espaçamento do documento para títulos e sumário (1.5 em trabalhos
 /// acadêmicos; 1 em relatórios/artigos em espaço simples).
 #let abnt-fator-titulo = state("abnt-fator-titulo", 1.5)
