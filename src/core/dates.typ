@@ -357,6 +357,7 @@
 /// - month: mes (1-12)
 /// - year: ano
 #let access-date(day, month, year) = {
+  _check-year(year)
   let abbrev = get-month-abbrev(month)
   [Acesso em: #day #abbrev #year.]
 }

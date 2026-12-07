@@ -65,6 +65,10 @@
   altura-lombada: 29.7cm,
   espaco-reservado: 30mm,
 ) = {
+  assert(
+    orientacao in ("descendente", "horizontal"),
+    message: "lombada(): orientacao deve ser \"descendente\" ou \"horizontal\" (NBR 12225:2004 4.1.2).",
+  )
   set page(
     width: largura-lombada,
     height: altura-lombada,
@@ -249,9 +253,9 @@
 
       #v(0.5em)
 
-      // Logo
+      // Logo no mesmo sentido da lombada (NBR 12225:2004 4.1.4)
       #if logo != none {
-        logo
+        rotate(90deg, reflow: true, logo)
       }
 
       // Indicador de espaco reservado

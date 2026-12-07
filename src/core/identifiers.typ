@@ -95,7 +95,7 @@
 #let validate-isbn10(isbn) = {
   let clean = isbn.replace(regex("[^0-9Xx]"), "")
 
-  if clean.len() != 10 {
+  if clean.len() != 10 or clean.slice(0, 9).match(regex("^[0-9]{9}$")) == none {
     return false
   }
 
@@ -329,7 +329,7 @@
   // Remove hifens e espacos
   let clean = issn.replace(regex("[^0-9Xx]"), "")
 
-  if clean.len() != 8 {
+  if clean.len() != 8 or clean.slice(0, 7).match(regex("^[0-9]{7}$")) == none {
     return false
   }
 

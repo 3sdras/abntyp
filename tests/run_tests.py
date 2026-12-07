@@ -1569,6 +1569,56 @@ def test_nbr15437_poster(tmpdir):
 
     print("  [OK] nbr15437_poster.typ (dimensões, estrutura, resumo <=100p, legibilidade, variantes e poster-exemplo)")
 
+
+def test_normas_auxiliares(tmpdir):
+    """Testa as normas auxiliares: NBR 6034 (índice), NBR 12225 (lombada), NBR 6025
+    (revisão), NBR 6033 (ordem alfabética), NBR 6032 (abreviações), NBR 5892 (datas),
+    NBR ISO 2108 (ISBN), NBR 10525 (ISSN) e IBGE (tabelas)."""
+    aux_pdf = os.path.join(tmpdir, "aux_normas.pdf")
+    compile_typ(os.path.join(TESTS_DIR, "aux_normas.typ"), aux_pdf)
+    with pdfplumber.open(aux_pdf) as pdf:
+        full = "\n".join((p.extract_text() or "") for p in pdf.pages)
+        # NBR 5892:2019
+        for esperado in (
+            "4 de abril de 2018", "4 abr. 2018", "04.04.2018",
+            "8 h 21 min 32 s", "08:21:32",
+            "30 de junho de 1954, às 12 h 21 min 32,3 s",
+            "século XX (séc. XX)", "II mil. a.C.", "Acesso em: 15 jan. 2026.",
+        ):
+            assert esperado in full, f"5892: '{esperado}' ausente no PDF"
+        # IBGE sinais convencionais
+        assert "0,0" in full and "Sinais convencionais utilizados:" in full, "IBGE: sinais convencionais ausentes"
+        # NBR 6025 legenda
+        assert "Legenda de Símbolos de Revisão (NBR 6025:2002)" in full, "6025: legenda ausente"
+        # NBR 6034 índice: faixas consecutivas, volumes, remissivas ver / ver também e nota
+        for esperado in ("ÍNDICE DE ASSUNTOS", "Aleitamento, 1-3", "v. 2, 1; v. 3, 2", "Aviação ver Aeronáutica", "ver também Nutrição"):
+            assert esperado in full, f"6034: '{esperado}' ausente no índice"
+        # NBR 12225 lombadas: penúltima página = descendente (2x29.7cm), última = horizontal (4x29.7cm)
+        p_desc = pdf.pages[-2]
+        p_horiz = pdf.pages[-1]
+        assert approx(cm(p_desc.width), 2.0, 0.05) and approx(cm(p_desc.height), 29.7, 0.1), \
+            f"12225 descendente: dimensões {cm(p_desc.width):.2f}x{cm(p_desc.height):.2f}cm != 2x29.7cm"
+        assert approx(cm(p_horiz.width), 4.0, 0.05) and approx(cm(p_horiz.height), 29.7, 0.1), \
+            f"12225 horizontal: dimensões {cm(p_horiz.width):.2f}x{cm(p_horiz.height):.2f}cm != 4x29.7cm"
+
+    # Validações negativas das normas auxiliares
+    def _must_fail(body, expected_substr, label):
+        with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_aux_neg_", suffix=".typ", delete=False) as f:
+            f.write('#import "/lib.typ": *\n' + body)
+            src = f.name
+        try:
+            res = subprocess.run(["typst", "compile", "--root", ROOT, src, os.path.join(tmpdir, f"{label}.pdf")],
+                                 capture_output=True, text=True)
+        finally:
+            os.unlink(src)
+        assert res.returncode != 0 and expected_substr in res.stderr, \
+            f"aux {label}: deveria falhar contendo '{expected_substr}', stderr:\n{res.stderr}"
+
+    _must_fail('#lombada(titulo: "T", orientacao: "vertical")\n', "orientacao", "lombada_orient_invalida")
+    _must_fail('#access-date(15, 1, 26)\n', "quatro digitos", "access_date_ano_2dig")
+
+    print("  [OK] aux_normas.typ (NBR 6034, 12225, 6025, 6033, 6032, 5892, ISO 2108, 10525 e IBGE)")
+
 def test_examples(tmpdir):
     ex_dir = os.path.join(ROOT, "examples")
     for name in sorted(os.listdir(ex_dir)):
@@ -1593,6 +1643,7 @@ def main():
         test_nbr6029_livro(tmpdir)
         test_nbr6021_periodico(tmpdir)
         test_nbr15437_poster(tmpdir)
+        test_normas_auxiliares(tmpdir)
         test_examples(tmpdir)
     print("\nTodos os testes passaram.")
 
