@@ -506,7 +506,14 @@
   if equipe.len() == 0 and dados-catalogacao == none { return }
 
   set page(numbering: none)
-  marcar-ficha()
+  // NBR 10719:2015 5.2: todas as folhas a partir da folha de rosto são contadas.
+  // Em anverso, o verso pertence à mesma folha (não incrementa); em frente-verso,
+  // conta como página 2 (sem exibir número mesmo em `paginacao: "todas"`).
+  context if abnt-frente-verso.get() {
+    [#box(width: 0pt, height: 0pt) <abnt-nao-numerada>]
+  } else {
+    marcar-ficha()
+  }
   set par(first-line-indent: 0pt)
 
   // Equipe tecnica (opcional)

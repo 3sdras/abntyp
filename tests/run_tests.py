@@ -722,6 +722,44 @@ def test_nbr10719_relatorio(tmpdir):
         assert "aegypti." in (pdf.pages[-1].extract_text() or "") and "aegypti.." not in (pdf.pages[-1].extract_text() or ""), \
             "10719 formulário: ponto duplo em palavra-chave formatada"
 
+    # 5.2 em frente-verso: verso da folha de rosto conta como p. 2 -> Introdução (anverso) recebe número ímpar da sua página (sem deslocamento)
+    with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_10719_fv_", suffix=".typ", delete=False) as f:
+        f.write(
+            '#import "/lib.typ": *\n'
+            '#show: relatorio.with(titulo: "Relatório FV", frente-verso: true)\n'
+            '#report-cover()\n'
+            '#report-title-page()\n'
+            '#report-title-page-verso(dados-catalogacao: [CIP.])\n'
+            '#resumo-relatorio([Resumo único.], palavras-chave: ("a",))\n'
+            '#sumario()\n'
+            '= Introdução\n'
+            '#lorem(250)\n'
+            '#pagebreak()\n'
+            'Texto no verso.\n'
+            '#pagebreak()\n'
+            'Texto no próximo anverso.\n'
+        )
+        fv_src = f.name
+    fv_pdf = os.path.join(tmpdir, "nbr10719_fv.pdf")
+    try:
+        compile_typ(fv_src, fv_pdf)
+    finally:
+        os.unlink(fv_src)
+    with pdfplumber.open(fv_pdf) as pdf:
+        intro_idx = next(
+            i for i, p in enumerate(pdf.pages)
+            if any("1 INTRODUÇÃO" in l["text"] for l in lines_on_page(p))
+            and not any("SUMÁRIO" in l["text"] for l in lines_on_page(p))
+        )
+        # Capa=P1 (não conta), P2 em branco (não conta -> rosto=P3=1, verso=P4=2, resumo=P5=3, P6=4, sumário=P7=5, P8=6, intro=P9=7)
+        h_anv = header_nums(pdf.pages[intro_idx])
+        h_ver = header_nums(pdf.pages[intro_idx + 1])
+        h_anv2 = header_nums(pdf.pages[intro_idx + 2])
+        n_intro = int(h_anv[0]["text"])
+        assert n_intro % 2 == 1 and approx(h_anv[0]["x1"], 538.6, 0.6), f"10719 FV intro (anverso) deve ser ímpar à direita: {h_anv}"
+        assert int(h_ver[0]["text"]) == n_intro + 1 and approx(cm(h_ver[0]["x0"]), 2.0, 0.05), f"10719 FV verso deve ser par à esquerda: {h_ver}"
+        assert int(h_anv2[0]["text"]) == n_intro + 2 and approx(h_anv2[0]["x1"], 538.6, 0.6), f"10719 FV próximo anverso deve ser ímpar à direita: {h_anv2}"
+
     print("  [OK] nbr10719_relatorio.typ")
 
 def test_examples(tmpdir):
