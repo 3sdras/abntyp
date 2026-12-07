@@ -168,7 +168,7 @@ Acesso: #access-date(15, 1, 2026)
 #pagebreak()
 #idx("Aleitamento")
 #idx("Idade Média", volume: 3)
-#review-legend()
+Página 2 do documento.
 
 #pagebreak()
 #idx("Aleitamento")
@@ -179,6 +179,8 @@ Acesso: #access-date(15, 1, 2026)
   entradas-ver-tambem: (index-see-also("Aleitamento", "Nutrição"),),
   canto: "letras",
 )
+
+#review-legend()
 
 #lombada(
   autor: ("Silva, Ana", "Costa, Bruno"),

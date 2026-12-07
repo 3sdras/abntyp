@@ -1634,6 +1634,56 @@ def test_normas_auxiliares(tmpdir):
     _must_fail('#ref-isbn("978-85-7777-777-9")\n', "ISBN", "ref_isbn_invalido")
     _must_fail('#idx("Aviação")\n#indice(rotulo-tipo: "DE ASSUNTOS", entradas-ver: (index-see("Aviação", "Aeronáutica"),))\n', "remissiva 'ver'", "indice_ver_com_paginas")
     _must_fail('#idx("A")\n#indice()\n', "função e/ou conteúdo", "indice_titulo_generico")
+    _must_fail('#show: review-mode.with(colunas: 3)\nTexto.\n', "colunas", "rev_colunas_invalidas")
+    _must_fail('#show: review-mode.with(barra: "meio")\nTexto.\n', "barra", "rev_barra_invalida")
+    _must_fail('#barra-atencao(variacao: 8)\n', "1 a 7", "rev_barra_atencao_invalida")
+
+    # NBR 6025:2002 (3.3-3.6): sinais na margem em 1 coluna (direita, esq->dir) e 2 colunas (esq/dir)
+    rev1_txt = (
+        '#import "/lib.typ": *\n'
+        '#show: review-mode.with(colunas: 1, barra: "depois")\n'
+        'Linha com #suprimir[erro] e #inserir[extra] no texto.\n\n'
+        'Ordem: #transpor-palavras((2, [segunda]), (1, [primeira])).\n'
+    )
+    with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_6025_c1_", suffix=".typ", delete=False) as f:
+        f.write(rev1_txt)
+        rev1_src = f.name
+    rev1_pdf = os.path.join(tmpdir, "nbr6025_1col.pdf")
+    try:
+        compile_typ(rev1_src, rev1_pdf)
+    finally:
+        os.unlink(rev1_src)
+    with pdfplumber.open(rev1_pdf) as pdf:
+        ws = pdf.pages[0].extract_words()
+        # Na margem direita (x0 > 17cm): "x" (suprimir) deve vir à esquerda de "extra" (inserir) na mesma linha
+        m_dir = [w for w in ws if cm(w["x0"]) > 17.0]
+        w_x = [w for w in m_dir if w["text"] == "x"]
+        w_ex = [w for w in m_dir if w["text"] == "extra"]
+        assert w_x and w_ex, f"6025 3.4: sinais ausentes na margem direita: {m_dir}"
+        assert w_x[0]["x0"] < w_ex[0]["x0"] and abs(w_x[0]["top"] - w_ex[0]["top"]) < 10.0, \
+            f"6025 3.6: sinais na mesma linha devem seguir esquerda->direita: x={w_x[0]}, extra={w_ex[0]}"
+
+    rev2_txt = (
+        '#import "/lib.typ": *\n'
+        '#show: review-mode.with(colunas: 2, barra: "antes")\n'
+        'Texto na coluna esquerda com #inserir[mesq] marcado.\n'
+        '#colbreak()\n'
+        'Texto na coluna direita com #inserir[mdir] marcado.\n'
+    )
+    with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_6025_c2_", suffix=".typ", delete=False) as f:
+        f.write(rev2_txt)
+        rev2_src = f.name
+    rev2_pdf = os.path.join(tmpdir, "nbr6025_2col.pdf")
+    try:
+        compile_typ(rev2_src, rev2_pdf)
+    finally:
+        os.unlink(rev2_src)
+    with pdfplumber.open(rev2_pdf) as pdf:
+        ws = pdf.pages[0].extract_words()
+        m_esq = [w for w in ws if cm(w["x1"]) < 4.0 and w["text"] == "mesq"]
+        m_dir = [w for w in ws if cm(w["x0"]) > 17.0 and w["text"] == "mdir"]
+        assert m_esq, f"6025 3.5: correção da coluna esquerda deveria ir para a margem esquerda: {ws}"
+        assert m_dir, f"6025 3.5: correção da coluna direita deveria ir para a margem direita: {ws}"
 
     print("  [OK] aux_normas.typ (NBR 6034, 12225, 6025, 6033, 6032, 5892, ISO 2108, 10525 e IBGE)")
 
