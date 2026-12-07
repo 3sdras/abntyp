@@ -15,7 +15,7 @@
 // representa uma exigencia normativa da ABNT.
 //
 // As UNICAS normas ABNT aplicaveis em slides sao:
-// - NBR 6023:2018 - Referencias (se houver slide de referencias)
+// - NBR 6023:2025 - Referencias (se houver slide de referencias)
 // - NBR 10520:2023 - Citacoes (formato autor-data para citacoes no texto)
 //
 // ============================================================================
@@ -262,7 +262,7 @@ Desenvolver um sistema de recomendação de filmes baseado em filtragem colabora
 - Implementar sistema hibrido
 
 // ============================================================================
-// REFERENCIAS (digitadas por voce; formate pela NBR 6023:2018)
+// REFERENCIAS (digitadas por voce; formate pela NBR 6023:2025)
 // ============================================================================
 
 #slide-referencias(

@@ -14,7 +14,7 @@
 // mas NAO representa uma exigencia normativa da ABNT.
 //
 // Normas ABNT que PODEM ser aplicadas em slides (quando relevante):
-// - NBR 6023:2018 - Referencias bibliograficas (se houver citacoes)
+// - NBR 6023:2025 - Referencias bibliograficas (se houver citacoes)
 // - NBR 10520:2023 - Citacoes em documentos (formato autor-data)
 //
 // Baseado no pacote Touying para Typst
@@ -434,7 +434,7 @@
 
 /// Slide de referencias
 ///
-/// As referencias sao digitadas por voce: formate-as pela NBR 6023:2018
+/// As referencias sao digitadas por voce: formate-as pela NBR 6023:2025
 /// (margem esquerda, sem recuo, titulo em negrito). Cerca de 5 cabem na pagina.
 #let slide-referencias(
   titulo: "Referências",
@@ -674,6 +674,6 @@
 /// Para uso quando houver citacoes na apresentacao
 #let aviso-citacoes() = {
   text(size: 16pt, fill: luma(90), style: "italic")[
-    Citações e referências: NBR 10520:2023 e NBR 6023:2018 (aplicadas pelo autor, não pelo template).
+    Citações e referências: NBR 10520:2023 e NBR 6023:2025 (aplicadas pelo autor, não pelo template).
   ]
 }

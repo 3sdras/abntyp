@@ -1,4 +1,4 @@
-// Sistema de citacoes e referencias conforme NBR 6023:2018 e NBR 10520:2023
+// Sistema de citacoes e referencias conforme NBR 6023:2025 e NBR 10520:2023
 //
 // ============================================================================
 // SISTEMAS DE CHAMADA (NBR 10520:2023, secao 6)
@@ -56,7 +56,7 @@
 // No sistema autor-data, o sobrenome na CHAMADA (na sentença ou entre
 // parênteses) leva apenas a INICIAL maiúscula — ex.: (Silva, 2023, p. 45).
 // A CAIXA ALTA do sobrenome entre parênteses era regra da NBR 10520:2002
-// (revogada) e permanece SOMENTE na lista de referências (NBR 6023:2018,
+// (revogada) e permanece SOMENTE na lista de referências (NBR 6023:2025,
 // funções ref-* abaixo). O autor informa a grafia correta da chamada
 // (ex.: "Silva", "Brasil", "IBGE", "Organização Mundial da Saúde").
 
@@ -507,7 +507,7 @@
 // Funções para formatação manual de referências
 // (usar quando não for possível usar .bib)
 //
-// Comuns às três funções (NBR 6023:2018, 6.3 e 8.1.1): o autor vem como
+// Comuns às três funções (NBR 6023:2025, 6.3 e 8.1.1): o autor vem como
 // "Sobrenome, Prenome" (vários: "Silva, A.; Santos, B."); só o último sobrenome
 // sai em maiúsculas (LUCK, Heloisa.). Entidade (sem vírgula): nome todo em
 // maiúsculas. As referências saem em espaço simples, alinhadas à margem esquerda

@@ -171,8 +171,8 @@
 ///
 /// Nota: a extensao do registrante vem da tabela de intervalos da Agencia do ISBN
 /// (NBR ISO 2108, anexo D), que esta funcao nao tem: ela so separa os elementos
-/// com os comprimentos informados. Sem `group`, usa 2-4-3 (padrao de muitas
-/// editoras brasileiras, grupo 85), o que pode estar errado para outras editoras.
+/// com os comprimentos informados. Sem `group`, o grupo vem da tabela D.2 da
+/// NBR ISO 2108; o registrante usa `registrant-len` (padrao 4).
 ///
 /// Exemplo:
 /// ```typst

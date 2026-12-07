@@ -8,7 +8,7 @@
 // Este template segue boas praticas academicas, nao exigencias normativas.
 //
 // Normas ABNT aplicaveis apenas quando relevante:
-// - NBR 6023:2018 - Referencias bibliograficas
+// - NBR 6023:2025 - Referencias bibliograficas
 // - NBR 10520:2023 - Citacoes em documentos
 // ============================================================================
 
@@ -199,7 +199,7 @@ O algoritmo ajusta os coeficientes para minimizar o erro quadrático médio (MSE
 ]
 
 // ============================================================================
-// REFERENCIAS (digitadas por voce; formate pela NBR 6023:2018)
+// REFERENCIAS (digitadas por voce; formate pela NBR 6023:2025)
 // ============================================================================
 
 #slide-referencias(

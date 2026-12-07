@@ -379,7 +379,7 @@
   - Título em português e inglês;
   - Resumo em português (150-250 palavras) com 3-5 palavras-chave;
   - Abstract em inglês (150-250 palavras) com 3-5 keywords;
-  - Referências formatadas conforme ABNT NBR 6023:2018.
+  - Referências formatadas conforme ABNT NBR 6023:2025.
 
   = Processo de Submissão
 

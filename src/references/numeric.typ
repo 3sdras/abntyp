@@ -407,7 +407,7 @@
 /// Gera a lista de referencias ordenada pela ordem de citacao no texto,
 /// com numeros correspondentes as citacoes.
 ///
-/// NOTA: A NBR 6023:2018 permite ordenacao alfabetica ou por ordem de citacao.
+/// NOTA: A NBR 6023:2025 permite ordenacao alfabetica ou por ordem de citacao.
 /// No sistema numerico, a ordenacao por ordem de citacao e mais intuitiva.
 ///
 /// Parametros:
@@ -466,7 +466,7 @@
 ///
 /// Parametros:
 /// - num: numero da referencia
-/// - conteudo: conteudo formatado da referencia (conforme NBR 6023:2018)
+/// - conteudo: conteudo formatado da referencia (conforme NBR 6023:2025)
 #let ref-numerica(num, conteudo) = {
   set text(top-edge: abnt-top-edge, bottom-edge: abnt-bottom-edge)
   set par(

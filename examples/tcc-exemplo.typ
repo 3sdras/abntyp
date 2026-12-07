@@ -374,7 +374,7 @@ A produção de trabalhos acadêmicos no Brasil requer o cumprimento de diversas
 // Use + para listas ordenadas (numeradas)
 
 - NBR 14724:2024 -- Trabalhos acadêmicos: apresentação
-- NBR 6023:2018 -- Referências: elaboração
+- NBR 6023:2025 -- Referências: elaboração
 - NBR 10520:2023 -- Citações em documentos
 - NBR 6024:2012 -- Numeração progressiva das seções
 - NBR 6028:2021 -- Resumo, resenha e recensão
@@ -828,7 +828,7 @@ Como sugestões para trabalhos futuros, destacam-se:
 // - Título "REFERÊNCIAS" centralizado, negrito
 // - Entradas em ordem alfabética pelo sobrenome
 // - Alinhadas à margem esquerda, SEM recuo, em espaço simples, separadas entre
-//   si por uma linha em branco; sem justificar nem hifenizar (NBR 6023:2018, 6.3)
+//   si por uma linha em branco; sem justificar nem hifenizar (NBR 6023:2025, 6.3)
 
 #secao("REFERÊNCIAS")
 

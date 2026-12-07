@@ -834,7 +834,7 @@ Identificadores padrão internacionais conforme NBR ISO 2108:2006 (ISBN) e NBR 1
 #let detect-identifier(text)
 ```
 
-`format-isbn` com grupo, registrante e publicação que não somam 9 dígitos dá erro (por exemplo, `publication-len: 4` com grupo de 2 e registrante de 4). Ela só separa os elementos nos comprimentos dados: a extensão do registrante vem da tabela da Agência do ISBN (anexo D da NBR ISO 2108), que o pacote não tem. Sem `group`, usa o padrão 2-4-3, que pode estar errado para outras editoras.
+`format-isbn` com grupo, registrante e publicação que não somam 9 dígitos dá erro (por exemplo, `publication-len: 4` com grupo de 2 e registrante de 4). Ela só separa os elementos nos comprimentos dados: a extensão do registrante vem da tabela da Agência do ISBN (anexo D da NBR ISO 2108), que o pacote não tem. Sem `group`, o grupo vem da tabela D.2 da NBR ISO 2108; o registrante usa `registrant-len` (padrão 4), o que pode diferir de algumas editoras.
 
 *Exemplo ISBN:*
 
@@ -1539,7 +1539,7 @@ Integração com arquivos `.bib` para formatação automática de referências.
 #let configurar-citacoes-abnt = abnt-cite-setup  // alias em português
 ```
 
-O parâmetro `completa` (e não `full`, que é o nome do `bibliography()` nativo) decide entre listar todas as obras do `.bib` ou só as citadas. As referências saem em espaço simples, alinhadas à margem esquerda, *sem recuo*, sem justificar, com uma linha em branco entre elas (NBR 6023:2018, 6.3); o idioma é fixado em pt-BR ("Acesso em", "(ed.)").
+O parâmetro `completa` (e não `full`, que é o nome do `bibliography()` nativo) decide entre listar todas as obras do `.bib` ou só as citadas. As referências saem em espaço simples, alinhadas à margem esquerda, *sem recuo*, sem justificar, com uma linha em branco entre elas (NBR 6023:2025, 6.3); o idioma é fixado em pt-BR ("Acesso em", "(ed.)").
 
 *Uso com citações:*
 
@@ -3026,7 +3026,7 @@ Sim! O pacote inclui suporte a arquivos `.bib` com formatação automática ABNT
 
 Na opção 1, as REFERÊNCIAS são geradas automaticamente no fim do documento; não chame `#abnt-bibliography` nem `#referencias` de novo. O parâmetro deve ser `read(...)`: um caminho em string resolve relativo ao pacote e dá erro explicativo.
 
-O pacote usa um arquivo CSL baseado nas normas NBR 6023:2018 e NBR 10520:2023.
+O pacote usa um arquivo CSL baseado nas normas NBR 6023:2025 e NBR 10520:2023.
 
 *Limitações conhecidas:*
 - O campo `subtitle` do BibTeX é descartado; escreva `title = {Título: subtítulo}`, e título e subtítulo saem juntos em negrito (limitação do formato CSL)
@@ -3050,6 +3050,7 @@ O que o pacote ainda não faz ou faz com ressalva. Cada item remete à seção d
 - Em tabela longa com `table.hline` escrito à mão e *sem* `table.header`, o traço inicial reaparece no alto das páginas seguintes, sem o cabeçalho (`tables.typ`).
 - Tabela longa só quebra entre páginas sob `with-abnt-setup`; fora dele, não quebra (`setup.typ`).
 - `container` com `tipo` diferente de imagem, tabela e quadro exige `suplemento:`; sem ele a numeração se repete (`figures.typ`).
+- As regras de apresentação tabular do IBGE (1993) não foram auditadas contra o texto original por ausência do PDF da norma na auditoria da 0.8.0 (`tables.typ`).
 
 *Índice e ordenação*
 - Termos de índice dados como conteúdo (`idx([*x*])`) ainda são ordenados e agrupados pelo `repr` do conteúdo (`index.typ`).
@@ -3075,18 +3076,26 @@ O que o pacote ainda não faz ou faz com ressalva. Cada item remete à seção d
 - O pacote não recusa mais de cinco níveis de seção, que a NBR 6024 não admite (`headings.typ`).
 - `titulo-sem-num` produz "Seção Título" em `@rótulo`, não "Seção X": não há número.
 
+*Revisão de originais*
+- O desenho visual dos sinais novos e redesenhados da NBR 6025:2002 (`transpor-palavras`, `subscrever-caractere`, `sobrescrever-caractere`, `mover-com-seta`, `barra-atencao`, `align-left` e `align-right`) ainda não foi conferido visualmente contra as imagens das Tabelas 1 e 2 da norma (`proofreading.typ`).
+
 = Changelog
 
 == Versão 0.8.0 (Dezembro 2026)
 
-Resultado da auditoria completa de conformidade de todas as normas ABNT do pacote contra os textos originais, coberta por suíte automatizada de medições em PDF (`tests/run_tests.py`). Esta entrada lista o que muda na saída ou no uso, para quem atualiza da 0.7.0.
+Resultado da auditoria de conformidade das normas listadas abaixo contra os textos originais, coberta por suíte automatizada de medições em PDF (`tests/run_tests.py`). Esta entrada lista o que muda na saída ou no uso, para quem atualiza da 0.7.0.
 
 *Quebras (o documento antigo pode precisar de ajuste):*
 
 - O pacote exige o Typst 0.14 (`compiler = "0.14.0"`). No 0.13 o Typst descartava o `type` do `.bib`, e as teses saíam sem "Tese (Doutorado em …)" (NBR 6023, 7.1.2).
 - `@a @b` do mesmo autor sai `(Souza, 2001; Souza, 2002)`. Para a forma da NBR 10520, 6.1.7, `(Souza, 2001, 2002)`, use `#citar-anos(<a>, <b>)`.
 - `book-epigraph`: removido o parâmetro `em-nota` (a NBR 6029:2023, 4.2.1.6, exige a referência da epígrafe em nota de rodapé).
-- Validações estritas de requisitos "deve" (interrompem a compilação com mensagem explicativa): resumo com mais de um parágrafo ou enumeração de tópicos (NBR 6028, 4.1.2); `book-title-page-verso(ficha-catalografica:)` sem `bibliotecario` com CRB (NBR 6029, 4.2.1.2.2 f); `livro(volume:)` em algarismos romanos (NBR 6029, 4.2.1.2.1 e; passe conteúdo `[...]` para contornar falsos positivos); `periodical()` com ISSN inválido, volume/número não arábicos ou quebra de ordem estrutural (sumário estrangeiro antes do principal, editorial após artigo, instruções fora do fim); `poster()` / `academic-poster()` sem autor, sem conteúdo ou com resumo acima de 100 palavras / sem palavras-chave (NBR 15437, 4.3–4.6); `display-isbn` sem hífens oficiais ou ISBN/ISSN inválido em `display-*`/`ref-*`/`*-block` (ISO 2108 / NBR 10525); `indice()` com título genérico `"ÍNDICE"` sem `rotulo-tipo` ou cabeçalho com páginas e remissiva `ver` simultaneamente (NBR 6034, 6.4 e 6.10); `lombada(orientacao:)` inválida (NBR 12225) e `access-date()` com ano de menos de quatro dígitos (NBR 5892, 3.1.3).
+- `indice-geral()` passou a usar o título `"ÍNDICE GERAL"` (em vez de `"ÍNDICE"`, NBR 6034, 6.4).
+- `ref-isbn` (via `display-isbn`) passou a imprimir `"ISBN-10 …; ISBN-13 …"` para ISBN-10; `isbn10-to-isbn13` devolve `none` para entrada inválida; `validate-isbn10` e `validate-issn` devolvem `false` quando `X` aparece fora da última posição.
+- Sumário do periódico (`periodical()`): em idioma diferente de `"en"`, uma entrada sem `titulos.<idioma>` passa a exibir o título original em vez de `titulo-en`.
+- Revisão de originais (NBR 6025, Tabela 2): o rótulo de `mark-normal` mudou de `"nom"` para `"rom"`, e `align-left` e `align-right` foram redesenhados.
+- `_texto-plano` passou a preservar espaços entre trechos formatados, o que pode alterar a contagem de palavras do resumo do pôster (limite de 100 palavras da NBR 15437).
+- Validações estritas de requisitos "deve" (interrompem a compilação com mensagem explicativa): resumo com mais de um parágrafo ou enumeração de tópicos (NBR 6028, 4.1.2); `book-title-page-verso(ficha-catalografica:)` sem `bibliotecario` com CRB (NBR 6029, 4.2.1.2.2 f); `livro(volume:)` em algarismos romanos (NBR 6029, 4.2.1.2.1 e; passe conteúdo `[...]` para contornar falsos positivos); `periodical()` com ISSN inválido, volume/número não arábicos ou quebra de ordem estrutural (sumário estrangeiro antes do principal, editorial após artigo, instruções fora do fim); `poster()` / `academic-poster()` sem autor, sem conteúdo ou com resumo acima de 100 palavras / sem palavras-chave (NBR 15437, 4.3–4.6); ISBN sem hífens oficiais ou ISBN/ISSN inválido em `display-isbn`, `ref-isbn`, `isbn-block`, `livro(isbn:)`, `display-issn`, `ref-issn` e `issn-block` (ISO 2108 / NBR 10525); `indice()` com título genérico `"ÍNDICE"` sem `rotulo-tipo` ou cabeçalho com páginas e remissiva `ver` simultaneamente (NBR 6034, 6.4 e 6.10); `lombada(orientacao:)` inválida (NBR 12225) e `access-date()` com ano de menos de quatro dígitos (NBR 5892, 3.1.3).
 
 *Referências (NBR 6023:2025):*
 
@@ -3108,7 +3117,7 @@ Resultado da auditoria completa de conformidade de todas as normas ABNT do pacot
 - *Relatório técnico (NBR 10719:2015):* verso da folha de rosto contado em frente-verso, legendas em 10 pt, agradecimentos e formulário de identificação sem ponto duplo.
 - *Livros e folhetos (NBR 6029:2023):* 3ª capa em frente-verso, volume arábico, CRB obrigatório na ficha catalográfica, epígrafe longa sem aspas em 10 pt espaço simples com nota de rodapé, travessão em apêndice/anexo, `Página` na errata e colofão sem título corrente.
 - *Publicação periódica (NBR 6021:2015):* `periodical-second-cover`, `periodical-third-cover` e `periodical-back-cover` sem numeração; `frente-verso: true`; legenda bibliográfica no verso da folha de rosto, `titulo-abreviado`, `suplemento` e `formato-legenda: "compacto"`; sumário bilíngue (`idioma:`) e instruções na 3ª capa listadas como `"3ª capa"`.
-- *Pôsteres (NBR 15437:2006):* `local`, `data` e `tamanho-minimo` configurável (inclusive para pôsteres eletrônicos 16:9); altura restante nas colunas equilibradas; `REFERÊNCIAS` sticky com linha em branco de espaço simples (NBR 6023, 6.3).
+- *Pôsteres (NBR 15437:2006):* `local`, `data` e `tamanho-minimo` configurável (inclusive para pôsteres eletrônicos); altura restante nas colunas equilibradas; `REFERÊNCIAS` sticky com linha em branco de espaço simples (NBR 6023, 6.3).
 
 *Normas auxiliares:*
 - *Índice (NBR 6034:2004):* ordenação pelo texto plano de termos formatados (`[_Homo sapiens_]`), páginas romanas separadas das arábicas (`i, 1`), `categoria:` e `chave:` para índice geral sem fundir homógrafos.

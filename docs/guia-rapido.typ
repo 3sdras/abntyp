@@ -274,7 +274,7 @@ bibliografia-numerica → bibnum
 == Normas Implementadas
 
 - NBR 14724:2024 - Trabalhos acadêmicos
-- NBR 6023:2018 - Referências
+- NBR 6023:2025 - Referências
 - NBR 10520:2023 - Citações
 - NBR 6024:2012 - Seções
 - NBR 6027:2012 - Sumário

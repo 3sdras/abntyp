@@ -1026,7 +1026,7 @@ Com a sintaxe nativa `@chave` do Typst, a chamada é *mais curta que o resultado
   fill: orange.lighten(90%),
 )[
   #set par(first-line-indent: 0pt)
-  *Caixa do sobrenome (NBR 10520:2023):* na chamada --- tanto na sentença quanto entre parênteses --- o sobrenome leva *apenas a inicial maiúscula*: (Silva, 2023) e Silva (2023). A CAIXA ALTA do sobrenome entre parênteses --- (SILVA, 2023) --- era a regra da *NBR 10520:2002*, hoje revogada. A caixa alta permanece *somente na lista de referências* (NBR 6023:2018): "SILVA, João...". Siglas (IBGE) e nomes próprios são informados na grafia desejada.
+  *Caixa do sobrenome (NBR 10520:2023):* na chamada --- tanto na sentença quanto entre parênteses --- o sobrenome leva *apenas a inicial maiúscula*: (Silva, 2023) e Silva (2023). A CAIXA ALTA do sobrenome entre parênteses --- (SILVA, 2023) --- era a regra da *NBR 10520:2002*, hoje revogada. A caixa alta permanece *somente na lista de referências* (NBR 6023:2025): "SILVA, João...". Siglas (IBGE) e nomes próprios são informados na grafia desejada.
 ]
 
 A *regra mental é trivial* --- a posição da citação no texto já indica qual função usar:
@@ -1976,7 +1976,7 @@ As referências são obrigatórias e devem seguir a NBR 6023 @abnt6023. O ABNTyp
 
 === Referências manuais <sec:ref-manual>
 
-A NBR 6023:2018 (6.3) manda alinhar as referências à margem esquerda, em espaço simples, separadas por uma linha em branco. Não há recuo na segunda linha (o chamado recuo francês, que versões antigas desta documentação ensinavam, não faz parte da norma):
+A NBR 6023:2025 (6.3) manda alinhar as referências à margem esquerda, em espaço simples, separadas por uma linha em branco. Não há recuo na segunda linha (o chamado recuo francês, que versões antigas desta documentação ensinavam, não faz parte da norma):
 
 #exemplo[
   #raw(block: true, lang: "typst", "#titulo-sem-num[REFERÊNCIAS]
@@ -2249,7 +2249,7 @@ Esta limitação é de outra natureza: não vem do CSL, mas do próprio Typst. A
     columns: (1fr, auto),
     align: (left, left),
     table.header(
-      [*Tipo de documento*], [*NBR 6023:2018*],
+      [*Tipo de documento*], [*NBR 6023:2025*],
     ),
     [Partitura (impressa e em meio eletrônico)], [seções 7.14.1 e 7.14.2],
     [Jurisprudência (acórdão, decisão interlocutória, despacho, sentença, súmula)], [seções 7.11.3 e 7.11.4],
