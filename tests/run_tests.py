@@ -527,7 +527,10 @@ def test_nbr6022_artigo(tmpdir):
         p1_words = p1.extract_words(extra_attrs=["size"])
         assert any(w["text"] == "*" for w in p1_words) and any(w["text"] == "†" for w in p1_words), \
             "6022 5.1.2: afiliações devem usar símbolos (*, †)"
-        assert any(w["text"] == "1" and w["top"] > 690 for w in p1_words), \
+        # O marcador da nota pode sair como palavra isolada ("1") ou colado à seguinte
+        # ("1Primeira"), conforme a fonte e o extrator; o que importa é a numeração começar em 1.
+        assert any(re.match(r"1(?!\d)", w["text"]) and w["top"] > 690 for w in p1_words) \
+            and not any(re.match(r"2(?!\d)", w["text"]) and w["top"] > 690 for w in p1_words), \
             "6022 5.1.2: primeira nota do corpo deve começar em 1 (sem colidir com afiliações)"
         fn_lines = [l for l in lines_on_page(p1) if l["top"] > 690]
         assert any("Doutora em Ciência" in l["text"] and approx(l["size"], 10.0, 0.1) for l in fn_lines), \
