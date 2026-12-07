@@ -84,9 +84,15 @@
   coordenador: none,
   volume: none,
   frente-verso: false,
+  paginacao: "auto",
+  pagina-inicial: 1,
   fonte: "Times New Roman",
   arquivo-bibliografia: none,
   titulo-bibliografia: "REFERÊNCIAS",
+  glossario: none,
+  apendices: none,
+  anexos: none,
+  indice: none,
   enumeracao: "abnt",
   reiniciar-notas: false,
   body,
@@ -108,7 +114,11 @@
   set page(margin: abnt-margens(frente-verso))
 
   // Numero de pagina a partir da primeira secao primaria numerada (15287 5.3)
-  set page(header: abnt-numero-pagina(paginacao: "auto", frente-verso: frente-verso))
+  abnt-pagina-inicial.update(pagina-inicial)
+  set page(header: abnt-numero-pagina(paginacao: paginacao, frente-verso: frente-verso))
+
+  // Equacoes destacadas numeradas com algarismos arabicos entre parenteses a direita (15287 5.7)
+  set math.equation(numbering: "(1)")
 
   // Frente-verso: os elementos pre-textuais consultam este estado (abre-anverso)
   abnt-frente-verso.update(frente-verso)
@@ -122,10 +132,15 @@
   // Conteudo
   body
 
-  // Bibliografia automatica (se arquivo .bib fornecido)
+  // Elementos pos-textuais na ordem da NBR 15287:2025 4.2.3:
+  // 4.2.3.1 Referencias -> 4.2.3.2 Glossario -> 4.2.3.3 Apendice -> 4.2.3.4 Anexo -> 4.2.3.5 Indice
   if arquivo-bibliografia != none {
     abnt-bibliography(arquivo-bibliografia, titulo: titulo-bibliografia)
   }
+  if glossario != none { glossario }
+  if apendices != none { apendices }
+  if anexos != none { anexos }
+  if indice != none { indice }
 }
 
 /// Capa para Projeto de Pesquisa conforme NBR 15287:2025
@@ -275,8 +290,17 @@
 
     v(2cm)
 
-    // Tipo de projeto e orientadores (recuo de 8cm, espaco simples, corpo 12)
-    if tipo-projeto != none or orientador != none or coordenador != none {
+    // Tipo de projeto, entidade e orientadores (meio da mancha grafica ate a margem direita,
+    // espaco simples, corpo 12 — NBR 15287:2025 4.2.1.1 e, f; 5.2)
+    let bloco-tipo = ()
+    if tipo-projeto != none { bloco-tipo.push(tipo-projeto) }
+    if instituicao != none { bloco-tipo.push(instituicao) }
+    let bloco-orient = ()
+    if orientador != none { bloco-orient.push([Orientador: #orientador]) }
+    if coorientador != none { bloco-orient.push([Coorientador: #coorientador]) }
+    if coordenador != none { bloco-orient.push([Coordenador: #coordenador]) }
+
+    if bloco-tipo.len() > 0 or bloco-orient.len() > 0 {
       set align(right)
       box(width: 8cm)[
         #set align(left)
@@ -286,25 +310,11 @@
           first-line-indent: 0pt,
           justify: true,
         )
-
-        #if tipo-projeto != none { tipo-projeto }
-        #if instituicao != none { linebreak(); instituicao }
-
-        #if orientador != none {
-          linebreak()
-          linebreak()
-          [Orientador: #orientador]
+        #if bloco-tipo.len() > 0 { bloco-tipo.join(linebreak()) }
+        #if bloco-tipo.len() > 0 and bloco-orient.len() > 0 {
+          v(abnt-leading(1) + abnt-top-edge)
         }
-
-        #if coorientador != none {
-          linebreak()
-          [Coorientador: #coorientador]
-        }
-
-        #if coordenador != none {
-          linebreak()
-          [Coordenador: #coordenador]
-        }
+        #if bloco-orient.len() > 0 { bloco-orient.join(linebreak()) }
       ]
     }
 
@@ -444,10 +454,7 @@
       )
     } else {
       // Lista simples
-      for item in itens {
-        [- #item]
-        linebreak()
-      }
+      list(..itens)
     }
   }
 }

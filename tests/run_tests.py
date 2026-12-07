@@ -602,6 +602,66 @@ def test_nbr6022_artigo(tmpdir):
 
     print("  [OK] nbr6022_artigo.typ")
 
+def test_nbr15287_projeto(tmpdir):
+    pdf_path = os.path.join(tmpdir, "nbr15287_projeto.pdf")
+    compile_typ(os.path.join(TESTS_DIR, "nbr15287_projeto.typ"), pdf_path)
+
+    with pdfplumber.open(pdf_path) as pdf:
+        full_text = "\n".join(p.extract_text() or "" for p in pdf.pages)
+
+        # P1 capa, P2 folha de rosto, P3 sumário: pré-textuais sem número exibido (5.3)
+        for pi in (0, 1, 2):
+            assert header_nums(pdf.pages[pi]) == [], f"15287 5.3 p.{pi+1} pré-textual não deve exibir número"
+
+        # Capa (4.1.1): ordem e 12pt
+        p1_txt = pdf.pages[0].extract_text() or ""
+        ordem_capa = [
+            "UNIVERSIDADE FEDERAL DE EXEMPLO",
+            "MARIA AUDITORA",
+            "AUDITORIA NORMATIVA DE PROJETOS DE PESQUISA:",
+            "Volume 2",
+            "GOIÂNIA",
+            "2026",
+        ]
+        pos_capa = [p1_txt.index(tok) for tok in ordem_capa]
+        assert pos_capa == sorted(pos_capa), f"15287 4.1.1 ordem capa incorreta: {pos_capa}"
+
+        # Folha de rosto (4.2.1.1 & 5.2): tipo-projeto a 11.0cm (meio da mancha), 12pt, espaço simples (13.8pt),
+        # Orientador e Coorientador separados por 13.8pt (sem quebra dupla) e 27.6pt após entidade
+        rl = lines_on_page(pdf.pages[1])
+        idx_tipo = next(i for i, l in enumerate(rl) if "Projeto de pesquisa" in l["text"])
+        assert approx(cm(rl[idx_tipo]["x0"]), 11.0, 0.05), f"15287 5.2 tipo-projeto x0={cm(rl[idx_tipo]['x0']):.2f}cm != 11.0cm"
+        assert approx(rl[idx_tipo]["size"], 12.0, 0.1), f"15287 5.1 tipo-projeto size={rl[idx_tipo]['size']}"
+        assert approx(rl[idx_tipo + 1]["top"] - rl[idx_tipo]["top"], 13.8, 0.5), "15287 5.2 tipo-projeto deve ser espaço simples"
+        idx_ori = next(i for i, l in enumerate(rl) if l["text"].startswith("Orientador:"))
+        idx_co = next(i for i, l in enumerate(rl) if l["text"].startswith("Coorientador:"))
+        assert approx(rl[idx_co]["top"] - rl[idx_ori]["top"], 13.8, 0.5), f"15287 5.2 orient/coorient passo={rl[idx_co]['top'] - rl[idx_ori]['top']:.2f}pt != 13.8pt"
+        assert approx(rl[idx_ori]["top"] - rl[idx_ori - 1]["top"], 27.6, 0.6), f"15287 5.2 vão antes de Orientador={rl[idx_ori]['top'] - rl[idx_ori - 1]['top']:.2f}pt != 27.6pt"
+
+        # 5.3: paginação contínua para volume 2 (pagina-inicial: 21 -> rosto=21, sumário=22, intro=23)
+        h_intro = header_nums(pdf.pages[3])
+        assert len(h_intro) == 1 and h_intro[0]["text"] == "23", f"15287 5.3 intro num={h_intro} != ['23']"
+        assert approx(h_intro[0]["size"], 10.0, 0.1), f"15287 5.1 paginação size={h_intro[0]['size']} != 10pt"
+        assert approx(h_intro[0]["x1"], 538.6, 0.6), f"15287 5.3 paginação x1={h_intro[0]['x1']}"
+
+        # 5.7: equação (1) alinhada à direita
+        eq_w = next(w for p in pdf.pages for w in p.extract_words() if w["text"] == "(1)" and w["top"] >= 75)
+        assert approx(eq_w["x1"], 538.6, 1.0), f"15287 5.7 equação (1) desalinhada: {eq_w}"
+
+        # 4.2.3: ordem pós-textual com arquivo-bibliografia (REFERÊNCIAS -> GLOSSÁRIO -> APÊNDICE A -> ANEXO A)
+        pos_post = [full_text.rindex(t) for t in ("REFERÊNCIAS", "GLOSSÁRIO", "APÊNDICE A —", "ANEXO A —")]
+        assert pos_post == sorted(pos_post), f"15287 4.2.3 ordem pós-textual incorreta: {pos_post}"
+        # 4.2.3.2: glossário em ordem alfabética (ABNT antes de Typst)
+        assert full_text.index("ABNT:") < full_text.index("Typst:"), "15287 4.2.3.2 glossário fora de ordem alfabética"
+
+        # 5.2.3: títulos sem indicativo centralizados
+        all_lines = [l for p in pdf.pages[3:] for l in lines_on_page(p)]
+        for titulo in ("REFERÊNCIAS", "GLOSSÁRIO", "APÊNDICE A — QUESTIONÁRIO DO PROJETO", "ANEXO A — DOCUMENTO DE REFERÊNCIA"):
+            tl = next(l for l in all_lines if l["text"] == titulo)
+            assert approx((tl["x0"] + tl["x1"]) / 2, 311.8, 1.5), f"15287 5.2.3 '{titulo}' não centralizado: {tl}"
+
+    print("  [OK] nbr15287_projeto.typ")
+
 def test_examples(tmpdir):
     ex_dir = os.path.join(ROOT, "examples")
     for name in sorted(os.listdir(ex_dir)):
@@ -621,6 +681,7 @@ def main():
         test_nbr6024_6027_6028(tmpdir)
         test_nbr6028_paragrafo_unico(tmpdir)
         test_nbr6022_artigo(tmpdir)
+        test_nbr15287_projeto(tmpdir)
         test_examples(tmpdir)
     print("\nTodos os testes passaram.")
 
