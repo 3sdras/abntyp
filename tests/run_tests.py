@@ -1461,13 +1461,18 @@ def test_nbr15437_poster(tmpdir):
         x_ref = min(w["x0"] for w in words if w["text"] == "ASSOCIAÇÃO")
         y_ref_start = min(w["top"] for w in words if w["text"] == "ASSOCIAÇÃO")
         y_ref2_start = min(w["top"] for w in words if w["text"] == "INSTITUTO" and w["top"] > y_ref_start)
-        ref1_lines = sorted(set(
-            round(w["top"], 1) for w in words
-            if abs(w["x0"] - x_ref) < 200 and y_ref_start - 1 <= w["top"] < y_ref2_start - 1
-        ))
+        # Só a coluna das referências (x0 >= margem da coluna) e linhas agrupadas pela
+        # linha de base: palavras da coluna vizinha ou em negrito (topo diferente) não
+        # podem virar "linhas" (a métrica da fonte muda entre ambientes)
+        ref_w = [w for w in words if w["x0"] >= x_ref - 1 and y_ref_start - 1 <= w["top"] < y_ref2_start - 1]
+        ref1_lines = []
+        for b in sorted(w["bottom"] for w in ref_w):
+            if not ref1_lines or b - ref1_lines[-1] > 3:
+                ref1_lines.append(b)
+        y_ref2_base = min(w["bottom"] for w in words if w["text"] == "INSTITUTO" and w["top"] > y_ref_start)
         assert len(ref1_lines) >= 2, f"15437 4.7: esperadas >=2 linhas na 1ª referência: {ref1_lines}"
         passo_intra = ref1_lines[1] - ref1_lines[0]
-        passo_inter = y_ref2_start - ref1_lines[-1]
+        passo_inter = y_ref2_base - ref1_lines[-1]
         assert approx(passo_intra, 23.0, 1.5), f"15437 4.7 / 6023 6.3: passo intra-referência esperado ~23pt (20pt simples), obtido {passo_intra:.2f}pt"
         assert approx(passo_inter, 46.0, 2.0), f"15437 4.7 / 6023 6.3: passo entre referências esperado ~46pt (1 linha em branco), obtido {passo_inter:.2f}pt"
 
