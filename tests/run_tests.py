@@ -679,6 +679,51 @@ def test_nbr15287_projeto(tmpdir):
 
     print("  [OK] nbr15287_projeto.typ")
 
+def test_nbr10719_relatorio(tmpdir):
+    pdf_path = os.path.join(tmpdir, "nbr10719_relatorio.pdf")
+    compile_typ(os.path.join(TESTS_DIR, "nbr10719_relatorio.typ"), pdf_path)
+
+    with pdfplumber.open(pdf_path) as pdf:
+        full_text = "\n".join(p.extract_text() or "" for p in pdf.pages)
+
+        # P1 capa, P2 folha de rosto, P3 verso (ficha), P4 agradecimentos, P5 resumo, P6 sumário: sem número
+        for pi in range(6):
+            assert header_nums(pdf.pages[pi]) == [], f"10719 5.2 p.{pi+1} pré-textual não deve exibir número"
+
+        # 5.2: verso da folha de rosto (P3) não conta -> rosto=1, agradecimentos=2, resumo=3, sumário=4, intro=5
+        h_intro = header_nums(pdf.pages[6])
+        assert len(h_intro) == 1 and h_intro[0]["text"] == "5", f"10719 5.2 intro num={h_intro} != ['5']"
+        assert approx(h_intro[0]["size"], 10.0, 0.1), f"10719 5.1 paginação size={h_intro[0]['size']} != 10pt"
+
+        # 4.2.1.1.1 f: código de identificação formatado com zeros à esquerda
+        assert "UFG-RT-2026-ABNT-007" in full_text, "10719 4.2.1.1.1 f: report-code falhou"
+        assert "ISSN 1234-5679" in full_text, "10719 4.1.1.1: ISSN formatado falhou"
+
+        # 4.2.1.3: agradecimentos com vão calibrado em espaço simples (27.6pt)
+        agl = lines_on_page(pdf.pages[3])
+        assert agl[0]["text"] == "AGRADECIMENTOS" and approx(agl[1]["top"] - agl[0]["top"], 27.6, 0.5), \
+            f"10719 agradecimentos vão={agl[1]['top'] - agl[0]['top']:.2f}pt != 27.6pt"
+
+        # 5.1: citações longas, notas, CIP, legendas, notas e fontes todos em 10pt uniforme
+        all_lines = [l for p in pdf.pages for l in lines_on_page(p)]
+        for tok in ("AUDITORA, Ana.", "Citação direta com mais de três linhas", "Figura 1 —", "Fonte: Elaborado", "Nota: Nota explicativa", "Nota de rodapé do relatório"):
+            line = next(l for l in all_lines if tok in l["text"])
+            assert approx(line["size"], 10.0, 0.1), f"10719 5.1 '{tok}' size={line['size']} != 10pt"
+
+        # 5.7: equação (1) alinhada à direita
+        eq_w = next(w for p in pdf.pages for w in p.extract_words() if w["text"] == "(1)" and w["top"] >= 75)
+        assert approx(eq_w["x1"], 538.6, 1.0), f"10719 5.7 equação (1) desalinhada: {eq_w}"
+
+        # 4.2.3: ordem pós-textual (REFERÊNCIAS -> APÊNDICE A -> FORMULÁRIO DE IDENTIFICAÇÃO) e sem ponto duplo
+        pos_post = [full_text.rindex(t) for t in ("REFERÊNCIAS", "APÊNDICE A —", "FORMULÁRIO DE IDENTIFICAÇÃO")]
+        assert pos_post == sorted(pos_post), f"10719 4.2.3 ordem pós-textual incorreta: {pos_post}"
+        assert "aegypti." in (pdf.pages[4].extract_text() or "") and "aegypti.." not in (pdf.pages[4].extract_text() or ""), \
+            "10719 resumo: ponto duplo em palavra-chave formatada"
+        assert "aegypti." in (pdf.pages[-1].extract_text() or "") and "aegypti.." not in (pdf.pages[-1].extract_text() or ""), \
+            "10719 formulário: ponto duplo em palavra-chave formatada"
+
+    print("  [OK] nbr10719_relatorio.typ")
+
 def test_examples(tmpdir):
     ex_dir = os.path.join(ROOT, "examples")
     for name in sorted(os.listdir(ex_dir)):
@@ -699,6 +744,7 @@ def main():
         test_nbr6028_paragrafo_unico(tmpdir)
         test_nbr6022_artigo(tmpdir)
         test_nbr15287_projeto(tmpdir)
+        test_nbr10719_relatorio(tmpdir)
         test_examples(tmpdir)
     print("\nTodos os testes passaram.")
 

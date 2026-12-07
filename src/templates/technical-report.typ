@@ -193,6 +193,9 @@
 
   set par(leading: abnt-leading(k), spacing: abnt-leading(k))
 
+  // Legendas de ilustrações e tabelas em tamanho menor e uniforme (10pt, NBR 10719:2015 5.1)
+  show figure.caption: set text(size: 10pt)
+
   // Equações em bloco numeradas (NBR 10719 5.7)
   set math.equation(numbering: "(1)")
 
@@ -281,6 +284,8 @@
 ) = {
   set page(numbering: none)
   set align(center)
+  set par(justify: false, first-line-indent: 0pt)
+  set text(hyphenate: false)
 
   context {
     let d = _relatorio-dados.get()
@@ -386,6 +391,8 @@
   }
   marcar-folha-rosto()
   set align(center)
+  set par(justify: false, first-line-indent: 0pt)
+  set text(hyphenate: false)
 
   context {
     let d = _relatorio-dados.get()
@@ -499,6 +506,7 @@
   if equipe.len() == 0 and dados-catalogacao == none { return }
 
   set page(numbering: none)
+  marcar-ficha()
   set par(first-line-indent: 0pt)
 
   // Equipe tecnica (opcional)
@@ -626,10 +634,13 @@
 /// Agradecimentos para Relatório Técnico
 #let agradecimentos-relatorio(conteudo) = {
   abre-anverso()
-  align(center)[
-    #text(weight: "bold", size: 12pt, "AGRADECIMENTOS")
-  ]
-  v(1.5em)
+  context {
+    let k = abnt-fator-titulo.get()
+    let vao = 2 * k * 1.15em - (abnt-top-edge - abnt-bottom-edge)
+    block(sticky: true, above: 0pt, below: vao, width: 100%, align(center)[
+      #text(weight: "bold", size: 12pt, "AGRADECIMENTOS")
+    ])
+  }
   conteudo
   pagebreak(weak: true)
 }
@@ -764,7 +775,7 @@
     campo("Instituição executora e endereço completo", executora, 12),
     campo("Instituição patrocinadora e endereço completo", instituicao-patrocinadora, 12),
     campo("Resumo", texto-resumo, 12),
-    campo("Palavras-chave/descritores", if kw.len() > 0 [#kw.join("; ").] else { none }, 12),
+    campo("Palavras-chave/descritores", _formatar-palavras-chave(kw), 12),
     campo("Edição", edicao, 4),
     campo("N.º de páginas", paginas, 4),
     campo("N.º do volume/parte", volume, 4),
