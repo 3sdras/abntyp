@@ -1593,11 +1593,15 @@ def test_normas_auxiliares(tmpdir):
         # NBR 6034 índice: faixas consecutivas, volumes, remissivas ver / ver também, romano+arábico e content sob letra H
         for esperado in ("ÍNDICE DE ASSUNTOS", "Aleitamento, 1-3", "v. 2, 1; v. 3, 2", "Aviação ver Aeronáutica", "ver também Nutrição", "Prefácio, i, 1", "Homo sapiens, i"):
             assert esperado in full, f"6034: '{esperado}' ausente no índice"
-        # Verifica que Homo sapiens está sob a letra H (não sob E de emph)
+        # Verifica que Homo sapiens está sob a letra H, La Rochefoucault sob L, e homógrafos Brasil não fundem
         ix_page = next(p for p in pdf.pages if "ÍNDICE DE ASSUNTOS" in (p.extract_text() or ""))
         ix_txt = ix_page.extract_text() or ""
         assert "\nH\nHomo sapiens, i" in ix_txt or "H\nHomo sapiens, i" in ix_txt, \
             f"6034 6.6: 'Homo sapiens' deveria aparecer sob a letra H:\n{ix_txt}"
+        assert "L\nLa Rochefoucault, 1" in ix_txt, \
+            f"6033 3.4: 'La Rochefoucault' com chave explícita deveria aparecer sob a letra L:\n{ix_txt}"
+        assert ix_txt.count("Brasil, 1") == 3, \
+            f"6034 6.6 / 6033 4.2: homógrafos 'Brasil' (entidade, assunto, título) deveriam gerar 3 entradas distintas:\n{ix_txt}"
         # NBR 12225 lombadas: penúltima página = descendente (2x29.7cm), última = horizontal (4x29.7cm)
         p_desc = pdf.pages[-2]
         p_horiz = pdf.pages[-1]
@@ -1624,6 +1628,9 @@ def test_normas_auxiliares(tmpdir):
     _must_fail('#display-issn("0317-8472")\n', "ISSN", "display_issn_invalido")
     _must_fail('#issn-meta-tag("0317-847")\n', "ISSN", "issn_meta_invalido")
     _must_fail('#display-isbn("978-85-7777-777-9")\n', "ISBN", "display_isbn_invalido")
+    _must_fail('#display-isbn("9780393040029")\n', "hífens oficiais", "display_isbn13_sem_hifen")
+    _must_fail('#display-isbn("039304002X")\n', "hífens oficiais", "display_isbn10_sem_hifen")
+    _must_fail('#display-isbn("97885-3590-2778")\n', "hífens oficiais", "display_isbn_hifen_errado")
     _must_fail('#ref-isbn("978-85-7777-777-9")\n', "ISBN", "ref_isbn_invalido")
     _must_fail('#idx("Aviação")\n#indice(rotulo-tipo: "DE ASSUNTOS", entradas-ver: (index-see("Aviação", "Aeronáutica"),))\n', "remissiva 'ver'", "indice_ver_com_paginas")
     _must_fail('#idx("A")\n#indice()\n', "função e/ou conteúdo", "indice_titulo_generico")

@@ -235,16 +235,24 @@
   _exigir-isbn(isbn, "display-isbn")
   let clean10 = _limpar-isbn10(isbn)
   let is-isbn10 = clean10 != none
-  // Normaliza espacos separadores para hifens (NBR ISO 2108:2006 4.1 exige hifens)
+  // Normaliza espacos separadores para hifens (NBR ISO 2108:2006 4.1 exige hifens).
+  // Nao inventa hifens quando ausentes, pois a extensao do registrante depende das
+  // tabelas da Agencia Internacional do ISBN (ISO 2108 4.4).
   let texto-norm = isbn.trim().replace(regex("(?i)^ISBN(?:-1[03])?\s+"), "").replace(regex("\s+"), "-")
-  let exibido = if is-isbn10 {
-    if texto-norm.contains("-") { texto-norm } else {
-      let g = _isbn-group-len("978", clean10)
-      let reg = calc.min(3, 9 - g - 1)
-      clean10.slice(0, g) + "-" + clean10.slice(g, g + reg) + "-" + clean10.slice(g + reg, 9) + "-" + upper(clean10.slice(9, 10))
-    }
+  let partes = texto-norm.split("-")
+  let partes-ok = if is-isbn10 {
+    partes.len() == 4 and partes.all(p => p.len() >= 1) and partes.last().len() == 1
   } else {
-    if texto-norm.contains("-") { texto-norm } else { format-isbn(texto-norm) }
+    partes.len() == 5 and partes.all(p => p.len() >= 1) and partes.first().len() == 3 and partes.last().len() == 1
+  }
+  assert(
+    partes-ok,
+    message: "display-isbn(): informe o ISBN \"" + str(isbn) + "\" com os hífens oficiais (5 elementos no ISBN-13, ex.: 978-0-393-04002-9; 4 no ISBN-10, ex.: 0-393-04002-X; NBR ISO 2108:2006 4.1 e 4.4).",
+  )
+  let exibido = if is-isbn10 {
+    texto-norm.slice(0, texto-norm.len() - 1) + upper(texto-norm.last())
+  } else {
+    texto-norm
   }
 
   let result = if format and is-isbn10 { "ISBN-10 " } else if format { "ISBN " } else { "" }

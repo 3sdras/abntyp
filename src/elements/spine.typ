@@ -261,7 +261,7 @@
       // Espaco reservado real na base (NBR 12225:2004 3, NOTA)
       #v(0.3em)
       #line(length: 100%, stroke: 0.3pt + gray)
-      #box(width: 100%, height: espaco-reservado, align(center + horizon, text(size: 5pt, fill: gray)[#espaco-reservado]))
+      #box(width: 100%, height: espaco-reservado, align(center + horizon, text(size: 5pt, fill: gray)[#(calc.round(espaco-reservado / 1mm))mm]))
     ]
   }
 }

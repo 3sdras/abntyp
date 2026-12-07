@@ -12,19 +12,39 @@
   assert.eq(ordenado, ("8", "8.", "8º", "8th", "9", "Álvaro", "ASA", "asa", "A casa", "O gato", "Monte Alegre", "Monteiro", "Zebra"))
   assert.eq(remove-initial-article("L'enfant créateur"), "enfant créateur")
   assert.eq(remove-initial-article("La Fontaine, Jean de"), "La Fontaine, Jean de")
-  assert.eq(remove-initial-article("La Rochefoucault"), "La Rochefoucault")
+  assert.eq(remove-initial-article("La Rochefoucault", keep-articles-in-names: true), "La Rochefoucault")
+  assert.eq(remove-initial-article("Le Monde"), "Monde")
+  assert.eq(remove-initial-article("El País"), "País")
+  assert.eq(remove-initial-article("Il Gattopardo"), "Gattopardo")
+  assert.eq(remove-initial-article("Die Zeit"), "Zeit")
   assert.eq(remove-initial-article("The Radio City Music Hall"), "Radio City Music Hall")
-  // 3.5.1 numerais romanos iniciais precedem letras e "I Congresso" nao perde o "I"
+  // 3.5.1 sequências numéricas + romanos iniciais precedem letras; siglas (3.3) e "I Love Lucy" não viram números
   assert.eq(
-    sort-alphabetically(("A é a primeira letra", "10 ways to become rich", "III séculos de literatura", "I Congresso")),
-    ("I Congresso", "III séculos de literatura", "10 ways to become rich", "A é a primeira letra"),
+    sort-alphabetically(("A é a primeira letra", "10 ways to become rich", "III séculos de literatura", "3 morreram na guerra", "1, 2, 3", "1 + 1 = 1", "1 + 1", "1: 0")),
+    ("1: 0", "1 + 1", "1 + 1 = 1", "1, 2, 3", "3 morreram na guerra", "III séculos de literatura", "10 ways to become rich", "A é a primeira letra"),
   )
-  assert.eq(sort-initial("I Congresso"), "0-9")
   assert.eq(sort-initial("III séculos de literatura"), "0-9")
-  // 2.4 / 3.2.1 / 4.3.2 / 4.5 entradas complexas
+  assert.eq(sort-initial("CD Player"), "C")
+  assert.eq(sort-initial("CV Lattes"), "C")
+  assert.eq(sort-initial("DC Comics"), "D")
+  assert.eq(sort-initial("MIX Rádio"), "M")
+  assert.eq(sort-initial("I Love Lucy"), "I")
+  assert.eq(
+    sort-alphabetically(("MIX Rádio", "I Love Lucy", "DC Comics", "CV Lattes", "CD Player", "Aba")),
+    ("Aba", "CD Player", "CV Lattes", "DC Comics", "I Love Lucy", "MIX Rádio"),
+  )
+  // 2.4 / 3.2.1 / 4.3.1 / 4.3.2 / 4.5 entradas complexas
   assert.eq(
     sort-alphabetically(("DeAndrea", "De Kleine Aard", "DE Andrea", "De, S.C.")),
     ("De, S.C.", "DE Andrea", "De Kleine Aard", "DeAndrea"),
+  )
+  assert.eq(
+    sort-alphabetically(("Henry, John, pseud.", "Henry, John", "Henry VIII")),
+    ("Henry VIII", "Henry, John", "Henry, John, pseud."),
+  )
+  assert.eq(
+    sort-alphabetically(("Charles, The Great", "Charles II", "Charles, 1928")),
+    ("Charles, 1928", "Charles II", "Charles, The Great"),
   )
   assert.eq(
     sort-alphabetically(("Smith, Graham O.", "Smith, Graham, Solicitor", "Smith, Graham, 1942")),
@@ -77,7 +97,7 @@
   assert(not validate-isbn10("0-39X-04002-0")) // X no meio -> false, não panic
   assert.eq(isbn10-to-isbn13("0-393-04002-X"), "9780393040029")
   assert.eq(isbn10-to-isbn13("03930X002X"), none)
-  assert.eq(display-isbn("039304002X"), "ISBN-10 0-393-04002-X; ISBN-13 978-0-393-04002-9")
+  assert.eq(display-isbn("0-393-04002-X"), "ISBN-10 0-393-04002-X; ISBN-13 978-0-393-04002-9")
   assert.eq(display-isbn("0 393 04002 X"), "ISBN-10 0-393-04002-X; ISBN-13 978-0-393-04002-9")
   assert.eq(format-isbn("9780393040029"), "978-0-3930-4002-9")
   assert(validate-issn("0317-8471"))
@@ -113,6 +133,12 @@ Acesso: #access-date(15, 1, 2026)
 #idx("Aleitamento")
 #idx("Idade Média", volume: 2)
 #idx("Monografia", subtermo: "definição")
+// Homógrafos no índice (6034 6.6 + 6033 4.2): entidade, assunto e título separados
+#idx("Brasil", categoria: "titulo")
+#idx("Brasil", categoria: "assunto")
+#idx("Brasil", categoria: "entidade")
+// Chave explícita para manter artigo de nome próprio (6033 3.4)
+#idx("La Rochefoucault", chave: "La Rochefoucault")
 
 #tabela(
   columns: (1fr, auto, auto),

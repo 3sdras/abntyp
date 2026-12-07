@@ -117,15 +117,18 @@
 /// #remove-initial-article("The book") // Retorna "book"
 /// #remove-initial-article("L'enfant créateur") // Retorna "enfant créateur"
 /// ```
-// Converte numeral romano canonico em maiusculas (I..MMMCMXCIX) para inteiro, ou none.
-// Usado na palavra inicial de entradas com >= 2 palavras (ex.: "III seculos", "I Congresso",
-// NBR 6033 3.5.1), sem afetar iniciais com ponto ("C. Alves") nem palavras isoladas.
-#let _romano-para-int(word) = {
+// Converte numeral romano canonico (I..XXXIX, composto apenas por I, V, X) para inteiro.
+// Restrito a I/V/X para evitar falsos positivos com siglas como "CD", "CV", "DC" e "MIX"
+// (NBR 6033 3.3). Para o inicio da entrada (`apenas-multi: true`), exige >= 2 letras
+// (II, III, IV, VI..XXXIX), evitando confundir o pronome ingles "I" ("I Love Lucy")
+// com o numero 1; para "I Congresso", passe chave explicita (ex.: `chave: "1 Congresso"`).
+#let _romano-pequeno(word, apenas-multi: false) = {
   if word.len() == 0 or word != upper(word) { return none }
-  if word.match(regex("^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$")) == none {
+  if apenas-multi and word.len() < 2 { return none }
+  if word.match(regex("^X{0,3}(IX|IV|V?I{0,3})$")) == none {
     return none
   }
-  let vals = ("I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000)
+  let vals = ("I": 1, "V": 5, "X": 10)
   let chars = word.clusters()
   let total = 0
   for i in range(chars.len()) {
@@ -133,15 +136,16 @@
     let nxt = if i + 1 < chars.len() { vals.at(chars.at(i + 1)) } else { 0 }
     if v < nxt { total -= v } else { total += v }
   }
-  total
+  if total >= 1 { total } else { none }
 }
 
-#let remove-initial-article(text, keep-articles-in-names: true) = {
+#let remove-initial-article(text, keep-articles-in-names: false) = {
   let words = text.split(" ")
   if words.len() == 0 { return text }
 
-  // Numeral romano inicial ("I Congresso", "III seculos") nao e artigo (NBR 6033 3.5.1)
-  if words.len() > 1 and _romano-para-int(words.at(0)) != none {
+  // Numeral romano inicial ("III seculos") ou "I" maiusculo isolado ("I Love Lucy",
+  // "I Congresso") nao sao removidos como artigo italiano "i"
+  if words.len() > 1 and (words.at(0) == "I" or _romano-pequeno(words.at(0), apenas-multi: true) != none) {
     return text
   }
 
@@ -162,18 +166,17 @@
     // Artigo sozinho (verbete de uma palavra) nao e removido
     if words.len() == 1 { return text }
     let portugues-ou-ingles = ("o", "a", "os", "as", "um", "uma", "uns", "umas", "the", "an")
-    // "La Fontaine, Jean de" ou "La Rochefoucault": artigo estrangeiro + palavra com maiuscula
-    if first-word not in portugues-ou-ingles {
-      if words.at(1).ends-with(",") {
-        return text
-      }
-      if keep-articles-in-names {
-        let second-word = words.at(1)
-        if second-word.len() > 0 {
-          let first-char = second-word.clusters().at(0)
-          if first-char == upper(first-char) and first-char != lower(first-char) {
-            return text
-          }
+    // "La Fontaine, Jean de": artigo estrangeiro + uma palavra + virgula = sobrenome
+    if words.at(1).ends-with(",") and first-word not in portugues-ou-ingles {
+      return text
+    }
+    // Se solicitado explicitamente (`keep-articles-in-names: true`), mantem artigo antes de maiuscula
+    if keep-articles-in-names {
+      let second-word = words.at(1)
+      if second-word.len() > 0 {
+        let first-char = second-word.clusters().at(0)
+        if first-char == upper(first-char) and first-char != lower(first-char) {
+          return text
         }
       }
     }
@@ -227,7 +230,12 @@
 /// #("Zebra", "Álvaro", "asa", "ASA", "8º", "8", "9").sorted(key: sort-key)
 /// // Resultado: ("8", "8º", "9", "Álvaro", "ASA", "asa", "Zebra")
 /// ```
-#let sort-key(text, ignore-articles: true, keep-articles-in-names: true) = {
+// Nota sobre limitacoes semanticas da NBR 6033:
+// - 4.5 (subdivisoes de forma/assunto vs. epoca vs. geografica) depende do sentido;
+//   apenas a hierarquia estrutural (simples < traco < parenteses < ponto < composto) e automatica.
+// - 3.5.1 (numerais romanos iniciais): aceita II..XXXIX (I/V/X); para "I Congresso" (1 letra)
+//   ou romanos com C/D/M sem conflitar com siglas ("CD", "CV", "DC", "MIX"), use chave explicita.
+#let sort-key(text, ignore-articles: true, keep-articles-in-names: false) = {
   let result = text.trim()
 
   // Remove artigos iniciais se solicitado
@@ -239,13 +247,29 @@
   let words = result.split(regex("\s+")).filter(w => w.match(regex("[\p{L}\p{N}]")) != none)
   let flags = words.map(w => if _is-sigla(w) { "0" } else { "1" }).join()
 
-  // Numeral romano inicial em entrada de >= 2 palavras (NBR 6033 3.5.1: "III seculos", "I Congresso")
+  // Numeral romano inicial (II..XXXIX, I/V/X) em entrada de >= 2 palavras (NBR 6033 3.5.1)
   if words.len() >= 2 {
-    let rom = _romano-para-int(words.at(0))
+    let rom = _romano-pequeno(words.at(0), apenas-multi: true)
     if rom != none {
       result = str(rom) + result.slice(words.at(0).len())
     }
   }
+
+  // Ordinal romano posposto a nome proprio (NBR 6033 4.3.1 / 4.3.2: "Charles II", "Henry VIII"):
+  // marcado com \u{02}\u{02} para ordenar depois de datas (\u{02}\u{01}) e antes de epitetos/sobrenomes (\u{02}\u{03}).
+  result = result.replace(regex("(\p{Lu}\p{Ll}+)\s+(X{0,3}(?:IX|IV|V?I{1,3}))([,(]|$)"), m => {
+    let rom = _romano-pequeno(m.captures.at(1), apenas-multi: false)
+    let tail = if m.captures.at(2) != none { m.captures.at(2) } else { "" }
+    if rom != none { m.captures.at(0) + "\u{02}\u{02}" + str(rom) + tail } else { m.text }
+  })
+
+  // Virgula apos letra (entrada complexa, 2.4 / 3.2.1 / 4.3.2):
+  // - seguida de ano (4 digitos) -> \u{02}\u{01} (datas primeiro, 4.3.2: "Charles, 1928")
+  // - seguida de texto -> \u{02}\u{03} (epitetos/sobrenomes depois de ordinais: "Charles, The Great", "De, S.C.")
+  // Virgula apos digito ("1, 2, 3") vira espaco comum (3.5.1).
+  result = result
+    .replace(regex("(\p{L})\s*,\s*(\d{4})\b"), m => m.captures.at(0) + "\u{02}\u{01}" + m.captures.at(1))
+    .replace(regex("(\p{L})\s*,\s*"), m => m.captures.at(0) + "\u{02}\u{03}")
 
   // Numeros: 2 digitos com a quantidade de algarismos + algarismos sem zeros a esquerda
   // + 1 digito do ordinal (0 cardinal, 1 ponto, 2 º/ª/°, 3 st/nd/rd/th)
@@ -270,13 +294,12 @@
   })
 
   // Preserva hierarquia de separadores de entradas complexas (NBR 6033 2.4, 3.2.1, 4.3.2, 4.5):
-  // virgula (\u{02}) < subdivisao com traco (\u{03}) < parenteses (\u{04}) < ponto+espaco (\u{05}) < espaco (\u{20})
+  // virgula/ordinal (\u{02}) < subdivisao com traco (\u{03}) < parenteses (\u{04}) < ponto+espaco (\u{05}) < espaco (\u{20})
   result = remove-accents(result)
-    .replace(regex("\s*,\s*"), "\u{02}")
     .replace(regex("\s+[-–—]\s+"), "\u{03}")
     .replace(regex("\s*\("), "\u{04}")
     .replace(regex("\.\s+"), "\u{05}")
-    .replace(regex("[^\p{L}\p{N}\s\u{02}-\u{05}]"), "")
+    .replace(regex("[^\p{L}\p{N}\s\u{01}-\u{05}]"), " ")
     .replace(regex(" +"), " ")
     .trim()
 
@@ -289,7 +312,7 @@
   let plain = text.trim()
   if ignore-articles { plain = remove-initial-article(plain) }
   let parts = plain.split(regex("\s+")).filter(w => w != "")
-  if parts.len() >= 2 and _romano-para-int(parts.at(0)) != none { return "0-9" }
+  if parts.len() >= 2 and _romano-pequeno(parts.at(0), apenas-multi: true) != none { return "0-9" }
   let letter = remove-accents(plain).clusters().find(c => c.match(regex("^[\p{L}\p{N}]$")) != none)
   if letter == none { "" } else if letter.match(regex("^\p{N}$")) != none { "0-9" } else { upper(letter) }
 }
@@ -329,7 +352,7 @@
 /// #sort-alphabetically(lista)
 /// // Resultado: ("Arvore", "A casa", "O gato", "Zebra")
 /// ```
-#let sort-alphabetically(items, ignore-articles: true, key: none, keep-articles-in-names: true) = {
+#let sort-alphabetically(items, ignore-articles: true, key: none, keep-articles-in-names: false) = {
   if key != none {
     items.sorted(key: it => sort-key(key(it), ignore-articles: ignore-articles, keep-articles-in-names: keep-articles-in-names))
   } else {

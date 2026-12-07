@@ -34,7 +34,7 @@
 /// A #idx("algoritmo") e uma sequencia de instrucoes...
 /// #idx("algoritmo", subtermo: "de ordenacao")[Quicksort] e eficiente...
 /// ```
-#let idx(termo, subtermo: none, subsubtermo: none, exibicao: none, volume: none, categoria: none) = {
+#let idx(termo, subtermo: none, subsubtermo: none, exibicao: none, volume: none, categoria: none, chave: none) = {
   // Registrar entrada (guarda tambem o formato de numeracao da pagina, ex.: "i" vs "1", NBR 6034 3.5)
   context {
     let current-page = counter(page).get().first()
@@ -46,6 +46,7 @@
       page-fmt: page.numbering,
       volume: volume,
       categoria: categoria,
+      chave: chave,
     )
     index-entries.update(entries => entries + (entry,))
   }
@@ -58,7 +59,7 @@
 
 /// Cria uma entrada de indice sem exibir texto
 /// Use quando quiser indexar um termo que ja aparece no texto
-#let index-entry(termo, subtermo: none, subsubtermo: none, volume: none, categoria: none) = {
+#let index-entry(termo, subtermo: none, subsubtermo: none, volume: none, categoria: none, chave: none) = {
   context {
     let current-page = counter(page).get().first()
     let entry = (
@@ -69,6 +70,7 @@
       page-fmt: page.numbering,
       volume: volume,
       categoria: categoria,
+      chave: chave,
     )
     index-entries.update(entries => entries + (entry,))
   }
@@ -190,11 +192,17 @@
 
     // Chave de agrupamento e de ordem (NBR 6033): sem distincao de caixa e de acento.
     // Extrai o texto plano de `content` formatado (ex.: [_Homo sapiens_] -> "Homo sapiens").
+    // No indice geral (NBR 6034 6.6 + NBR 6033 4.2), a categoria entra na chave na ordem:
+    // autor pessoal (1) < entidade (2) < assunto (3) < titulo (4), evitando fundir homografos.
     let plain-of = x => if type(x) == str { x } else { _texto-plano(x) }
-    let key-of = x => sort-key(plain-of(x))
+    let cat-rank(cat) = if cat == "autor" { "1" } else if cat == "entidade" { "2" } else if cat == "assunto" { "3" } else if cat == "titulo" { "4" } else { "0" }
+    let key-of = (x, chave: none, categoria: none) => {
+      let base = if chave != none { sort-key(chave, ignore-articles: false) } else { sort-key(plain-of(x)) }
+      base + "\u{06}" + cat-rank(categoria)
+    }
     let label-of = x => plain-of(x)
 
-    // Agrupar entradas por termo
+    // Agrupar entradas por (termo, categoria)
     let grouped = (:)
     for entry in entries {
       let pagina = (
@@ -202,25 +210,28 @@
         fmt: entry.at("page-fmt", default: none),
         pagina: entry.page,
       )
-      let term-key = key-of(entry.term)
+      let cat = entry.at("categoria", default: none)
+      let chave-exp = entry.at("chave", default: none)
+      let term-key = key-of(entry.term, chave: chave-exp, categoria: cat)
       if term-key not in grouped {
         grouped.insert(term-key, (
           term: entry.term,
-          label: label-of(entry.term),
-          categoria: entry.at("categoria", default: none),
+          label: if chave-exp != none { chave-exp } else { label-of(entry.term) },
+          chave-explicita: chave-exp != none,
+          categoria: cat,
           pages: (),
           subterms: (:),
         ))
       }
 
       if entry.subterm != none {
-        let subterm-key = key-of(entry.subterm)
+        let subterm-key = sort-key(plain-of(entry.subterm))
         if subterm-key not in grouped.at(term-key).subterms {
           grouped.at(term-key).subterms.insert(subterm-key, (subterm: entry.subterm, pages: (), subsubterms: (:)))
         }
         let subsubterm = entry.at("subsubterm", default: none)
         if subsubterm != none {
-          let subsub-key = key-of(subsubterm)
+          let subsub-key = sort-key(plain-of(subsubterm))
           let subs = grouped.at(term-key).subterms.at(subterm-key).subsubterms
           if subsub-key not in subs {
             grouped.at(term-key).subterms.at(subterm-key).subsubterms.insert(subsub-key, (subsubterm: subsubterm, pages: ()))
@@ -237,7 +248,7 @@
     // Remissivas de termos sem entrada propria tambem sao listadas (NBR 6034, 6.10 e 6.11)
     for entry in entradas-ver + entradas-ver-tambem {
       if type(entry) == dictionary and key-of(entry.from) not in grouped {
-        grouped.insert(key-of(entry.from), (term: entry.from, label: label-of(entry.from), categoria: none, pages: (), subterms: (:)))
+        grouped.insert(key-of(entry.from), (term: entry.from, label: label-of(entry.from), chave-explicita: false, categoria: none, pages: (), subterms: (:)))
       }
     }
 
@@ -247,7 +258,8 @@
     // Agrupar por letra inicial
     let by-letter = (:)
     for term in sorted-terms {
-      let letter = sort-initial(grouped.at(term).label)
+      let info = grouped.at(term)
+      let letter = sort-initial(info.label, ignore-articles: not info.chave-explicita)
       if letter not in by-letter {
         by-letter.insert(letter, ())
       }
