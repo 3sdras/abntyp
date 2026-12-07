@@ -25,6 +25,8 @@ def compile_typ(src_path, out_pdf):
     )
     if res.returncode != 0:
         raise AssertionError(f"Falha ao compilar {src_path}:\n{res.stderr}")
+    if "did not converge" in res.stderr:
+        raise AssertionError(f"Layout não convergiu em {src_path}:\n{res.stderr}")
     if res.stderr.strip():
         print(f"  [warn] {os.path.basename(src_path)}: {res.stderr.strip()}")
 
@@ -1694,13 +1696,18 @@ def test_normas_auxiliares(tmpdir):
         assert m_esq, f"6025 3.5: correção da coluna esquerda deveria ir para a margem esquerda: {ws}"
         assert m_dir, f"6025 3.5: correção da coluna direita deveria ir para a margem direita: {ws}"
 
-    # N4: review-legend() dentro de review-mode() não pode gerar sinais na margem (6025 3.3)
+    # N4/N5: múltiplos sem-margem e duas review-legend() seguidas dentro de review-mode()
+    # devem convergir sem aviso, não despejar sinais na margem e manter a emissão posterior ativa
     rev_leg_txt = (
         '#import "/lib.typ": *\n'
         '#show: review-mode.with(colunas: 1, barra: "depois")\n'
+        'Exemplo 1: #sem-margem[#suprimir[a] #separate()]\n\n'
+        'Exemplo 2: #sem-margem[#inserir[b] #join-space()]\n\n'
+        'Exemplo 3: #sem-margem[#duvida() #descondensar()]\n\n'
+        '#review-legend()\n'
         '#review-legend()\n'
         '#pagebreak()\n'
-        'Linha após a legenda com #inserir[pos] deve voltar a emitir na margem.\n'
+        'Linha Z #separate() e #inserir[pos] devem emitir na margem.\n'
     )
     with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_6025_leg_", suffix=".typ", delete=False) as f:
         f.write(rev_leg_txt)
@@ -1711,16 +1718,18 @@ def test_normas_auxiliares(tmpdir):
     finally:
         os.unlink(rev_leg_src)
     with pdfplumber.open(rev_leg_pdf) as pdf:
-        # Páginas da legenda (todas menos a última): nenhum texto ou curva na margem direita (x0 > 17.1cm)
+        # Todas as páginas antes da última: nenhum texto ou curva na margem direita (x0 > 17.1cm)
         for pi in range(len(pdf.pages) - 1):
             p = pdf.pages[pi]
             w_marg = [w for w in p.extract_words() if cm(w["x0"]) > 17.1]
             c_marg = [c for c in p.curves if cm(c["x0"]) > 17.1]
             assert w_marg == [] and c_marg == [], \
-                f"6025 3.3 (N4): review-legend() na P{pi+1} não pode despejar sinais na margem: words={w_marg}, curves={len(c_marg)}"
-        # Última página (após a legenda): emissão na margem restaurada
-        w_pos = [w for w in pdf.pages[-1].extract_words() if cm(w["x0"]) > 17.0 and w["text"] == "pos"]
-        assert w_pos, "6025 3.3 (N4): após review-legend(), review-mode() deve voltar a emitir sinais na margem"
+                f"6025 3.3 (N4/N5): sem-margem/review-legend() na P{pi+1} não pode despejar sinais na margem: words={w_marg}, curves={len(c_marg)}"
+        # Última página (após 3 sem-margem + 2 legendas): Linha Z deve emitir '#' e 'pos' na margem direita
+        ws_last = pdf.pages[-1].extract_words()
+        m_last = [w for w in ws_last if cm(w["x0"]) > 17.0]
+        assert any("#" in w["text"] for w in m_last) and any(w["text"] == "pos" for w in m_last), \
+            f"6025 3.3 (N5): após 3 sem-margem + 2 review-legend(), Linha Z perdeu sinal na margem: {m_last}"
 
     print("  [OK] aux_normas.typ (NBR 6034, 12225, 6025, 6033, 6032, 5892, ISO 2108, 10525 e IBGE)")
 

@@ -10,12 +10,14 @@
 // (direita em 1 coluna, 3.4; esquerda/direita em 2 colunas, 3.5), da esquerda
 // para a direita com barra vertical uniforme (3.6).
 
-// Configuracao ativa do modo de revisao (controla emissao de sinais na margem)
-#let _rev-cfg = state("abnt-rev-cfg", (ativo: false, colunas: 1, barra: "depois"))
+// Configuracao ativa do modo de revisao (controla emissao de sinais na margem;
+// `mudo` e contador de profundidade atualizado sem `context` para convergir sempre)
+#let _rev-cfg = state("abnt-rev-cfg", (ativo: false, colunas: 1, barra: "depois", mudo: 0))
 
 // Registra sinal para a margem da linha atual quando `review-mode()` esta ativo (3.3)
 #let _rev-emitir(sinal, cor: red) = context {
-  if _rev-cfg.get().ativo {
+  let cfg = _rev-cfg.get()
+  if cfg.ativo and cfg.mudo == 0 {
     [#metadata((sinal: sinal, cor: cor)) <abnt-rev-marca>]
   }
 }
@@ -518,11 +520,11 @@
 
 /// Desativa temporariamente a emissao de sinais na margem dentro de `review-mode()`
 /// (util para ilustrar sinais sem gerar marcacoes de correcao, ex.: `review-legend()`).
-#let sem-margem(body) = context {
-  let anterior = _rev-cfg.get()
-  _rev-cfg.update((..anterior, ativo: false))
+/// Usa contador de profundidade sem leitura de estado para convergir em qualquer numero de usos.
+#let sem-margem(body) = {
+  _rev-cfg.update(c => (..c, mudo: c.mudo + 1))
   body
-  _rev-cfg.update(anterior)
+  _rev-cfg.update(c => (..c, mudo: calc.max(0, c.mudo - 1)))
 }
 
 /// Aplica estilo de documento em revisao conforme NBR 6025:2002 3.3-3.6
@@ -546,13 +548,13 @@
   set par(
     leading: 2em,
   )
-  _rev-cfg.update((ativo: true, colunas: colunas, barra: barra))
+  _rev-cfg.update(c => (..c, ativo: true, colunas: colunas, barra: barra))
   if colunas == 2 {
     columns(2, body)
   } else {
     body
   }
-  _rev-cfg.update((ativo: false, colunas: 1, barra: "depois"))
+  _rev-cfg.update(c => (..c, ativo: false))
 }
 
 /// Cria caixa de anotacao na margem
