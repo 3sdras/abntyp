@@ -884,11 +884,15 @@ def test_nbr6029_livro(tmpdir):
             idx = find_page(pdf, tok, exclude=excl)
             assert (idx + 1) % 2 == 1, f"6029 FV {desc} deveria abrir em página ímpar, abriu em P{idx+1}"
 
-        # Quarta capa em página física PAR, sem número nem cabeçalho
+        # Quarta capa em página física PAR, precedida pela 3ª capa (ímpar, em branco e sem moldura, 3.6 NOTA / 4.1.2.2)
         back_idx = find_page(pdf, "Resumo da obra na quarta capa.")
         assert (back_idx + 1) % 2 == 0, f"6029 FV quarta capa deveria ser página par, caiu em P{back_idx+1}"
         assert footer_nums(pdf.pages[back_idx]) == [] and header_nums(pdf.pages[back_idx]) == [], \
             "6029 FV quarta capa não deve ter número nem cabeçalho"
+        terceira_capa = pdf.pages[back_idx - 1]
+        assert back_idx % 2 == 1, f"6029 FV 3ª capa deveria ser ímpar, foi P{back_idx}"
+        assert (terceira_capa.extract_text() or "").strip() == "", \
+            f"6029 FV 3ª capa (P{back_idx}) deve estar em branco e sem moldura"
 
         # Todas as páginas em branco sem cabeçalho nem número
         for i, p in enumerate(pdf.pages):
@@ -925,11 +929,80 @@ def test_nbr6029_livro(tmpdir):
         assert "Fundamentos" in " ".join(w["text"] for w in h_imp) and approx(h_imp[-1]["x1"], 538.6, 0.6), \
             f"6029 FV 5.3: título corrente ímpar deve ficar à direita (19.0cm): {h_imp}"
 
-        # Colofão sem cabeçalho corrente também em frente-verso
+        # Colofão sem cabeçalho corrente também em frente-verso (e seu verso P38 em branco antes da 3ª capa P39)
         col_idx = find_page(pdf, "Composto em Times New Roman")
         assert header_nums(pdf.pages[col_idx]) == [], f"6029 FV colofão não deve ter título corrente: {header_nums(pdf.pages[col_idx])}"
+        assert (col_idx + 1) % 2 == 1 and back_idx == col_idx + 3, \
+            f"6029 FV colofão em ímpar P{col_idx+1} deve ter verso em branco + 3ª capa antes da 4ª capa (back=P{back_idx+1})"
 
-    print("  [OK] nbr6029_livro.typ (anverso e frente-verso)")
+    # --- 3. VALIDAÇÕES NORMATIVAS E EPÍGRAFE LONGA ---
+    def _must_fail(code, expected_substr, label):
+        with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_6029_neg_", suffix=".typ", delete=False) as f:
+            f.write('#import "/lib.typ": *\n' + code)
+            src_neg = f.name
+        try:
+            res = subprocess.run(
+                ["typst", "compile", "--root", ROOT, src_neg, os.path.join(tmpdir, f"{label}.pdf")],
+                capture_output=True, text=True,
+            )
+        finally:
+            os.unlink(src_neg)
+        assert res.returncode != 0 and expected_substr in res.stderr, \
+            f"6029 {label}: deveria falhar contendo '{expected_substr}', stderr:\n{res.stderr}"
+
+    # 4.2.1.2.1 e: volume em algarismos romanos deve falhar
+    _must_fail('#show: livro.with(titulo: "T", volume: "III")\n#book-title-page()\n', "arábicos", "vol_romano")
+    _must_fail('#show: livro.with(titulo: "T", volume: "Tomo IV")\n#book-title-page()\n', "arábicos", "tomo_romano")
+
+    # 4.2.1.2.2 f: ficha catalográfica sem bibliotecario (CRB) deve falhar
+    _must_fail('#show: livro.with(titulo: "T")\n#book-title-page()\n#book-title-page-verso(ficha-catalografica: [CIP.])\n', "CRB", "ficha_sem_crb")
+
+    # 4.2.1.6 + NBR 10520 7.1.1: epígrafe longa (> 3 linhas) sem aspas, 10pt, espaço simples, com nota de rodapé
+    # + 3ª capa quando o miolo termina em página PAR em frente-verso
+    with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_6029_ep_", suffix=".typ", delete=False) as f:
+        f.write(
+            '#import "/lib.typ": *\n'
+            '#show: livro.with(titulo: "Teste", frente-verso: true, isbn: "978-65-00000-00-9")\n'
+            '#book-cover()\n'
+            '#book-title-page()\n'
+            '#book-title-page-verso(ano-copyright: 2026, detentor-copyright: "Autor")\n'
+            '#book-epigraph(\n'
+            '  "Esta epígrafe propositalmente longa ultrapassa facilmente três linhas dentro da meia largura da mancha gráfica do livro para confirmar que as aspas são omitidas, a fonte cai para dez pontos e o espaçamento fica simples conforme a NBR 10520.",\n'
+            '  [AUTOR. *Obra de referência*. Brasília: Editora, 2026.],\n'
+            ')\n'
+            '#book-toc()\n'
+            '= Capítulo Único\n'
+            'Página ímpar.\n'
+            '#pagebreak()\n'
+            'Página par final do miolo.\n'
+            '#book-back-cover(resumo: [Quarta capa após miolo par.])\n'
+        )
+        ep_src = f.name
+    ep_pdf = os.path.join(tmpdir, "nbr6029_epigrafe_longa.pdf")
+    try:
+        compile_typ(ep_src, ep_pdf)
+    finally:
+        os.unlink(ep_src)
+    with pdfplumber.open(ep_pdf) as pdf:
+        ep_idx = find_page(pdf, "Esta epígrafe propositalmente longa")
+        ep_page = pdf.pages[ep_idx]
+        ep_txt = ep_page.extract_text() or ""
+        assert "\u201c" not in ep_txt and "\u201d" not in ep_txt, f"6029 4.2.1.6: epígrafe longa não pode ter aspas:\n{ep_txt}"
+        assert "Obra de referência" in ep_txt, "6029 4.2.1.6: referência da epígrafe deve constar em nota de rodapé"
+        ep_lines = [l for l in lines_on_page(ep_page) if l["x0"] > 250 and not l["text"].isdigit()]
+        assert len(ep_lines) >= 4, f"6029 4.2.1.6: esperadas >=4 linhas na epígrafe longa, achei {len(ep_lines)}"
+        assert all(approx(l["size"], 10.0, 0.1) for l in ep_lines), f"6029 4.2.1.6: epígrafe longa deve ser 10pt: {ep_lines}"
+        assert approx(ep_lines[1]["top"] - ep_lines[0]["top"], 11.5, 0.4), \
+            f"6029 4.2.1.6: epígrafe longa deve ter espaço simples (11.5pt): {ep_lines[1]['top'] - ep_lines[0]['top']:.2f}pt"
+
+        # Miolo terminou em página par -> 3ª capa (ímpar, em branco) logo antes da 4ª capa (par)
+        par_idx = find_page(pdf, "Página par final do miolo.")
+        back2_idx = find_page(pdf, "Quarta capa após miolo par.")
+        assert (par_idx + 1) % 2 == 0 and back2_idx == par_idx + 2, \
+            f"6029 FV miolo par (P{par_idx+1}) deve ter 3ª capa em branco P{par_idx+2} antes da 4ª capa P{back2_idx+1}"
+        assert (pdf.pages[par_idx + 1].extract_text() or "").strip() == "", "6029 FV 3ª capa após miolo par deve estar vazia"
+
+    print("  [OK] nbr6029_livro.typ (anverso, frente-verso, 3ª capa, validações e epígrafe longa)")
 
 def test_examples(tmpdir):
     ex_dir = os.path.join(ROOT, "examples")

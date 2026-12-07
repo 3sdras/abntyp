@@ -116,12 +116,22 @@
   else { e }
 }
 
-// Volume: "Volume 3"; texto que ja traz a designacao ("Tomo 3") vai como foi dado
+// Volume: "Volume 3"; texto que ja traz a designacao ("Tomo 3") vai como foi dado.
+// NBR 6029:2023 4.2.1.2.1 e: a numeracao deve ser apresentada em algarismos arabicos,
+// precedida de sua designacao especifica (recusa algarismos romanos).
 #let _livro-volume(v) = {
   if v == none { none }
-  else if type(v) == int { [Volume #v] }
-  else if type(v) == str and v.match(regex("^[0-9IVXLivxl]+$")) != none { [Volume #v] }
-  else { v }
+  else if type(v) == int {
+    assert(v >= 1, message: "livro(): volume deve ser inteiro positivo (NBR 6029:2023 4.2.1.2.1 e).")
+    [Volume #v]
+  } else if type(v) == str {
+    let limpo = v.trim()
+    if limpo == "" { none }
+    else if limpo.match(regex("^[0-9]+$")) != none { [Volume #limpo] }
+    else if limpo.match(regex("(?i)^([ivxlcdm]+|(volume|vol\.|v\.|tomo|parte)\s+[ivxlcdm]+)$")) != none {
+      panic("livro(): volume \"" + v + "\" em algarismos romanos não é permitido (NBR 6029:2023 4.2.1.2.1 e exige algarismos arábicos, ex.: volume: 3 ou volume: \"Tomo 3\").")
+    } else { v }
+  } else { v }
 }
 
 // ISBN impresso com o prefixo; vazio ou none nao imprime nada. Lista: um por linha
@@ -209,8 +219,9 @@
   reiniciar-notas: false,
   body,
 ) = {
-  // ISBN invalido da erro ja aqui, mesmo que nenhuma pagina o imprima
+  // ISBN e volume invalidos dao erro ja aqui, mesmo que nenhuma pagina os imprima
   let _ = _livro-isbn(isbn)
+  let _ = _livro-volume(volume)
 
   // Configuracao do documento (o titulo do PDF leva o subtitulo)
   set document(
@@ -451,7 +462,16 @@
 ) = context {
   let isbn = _livro-isbn(_livro-dado("isbn", isbn))
 
-  if _frente-verso.get() { _livro-abre(false) } else { pagebreak(weak: true) }
+  if _frente-verso.get() {
+    // 3ª capa (face interna da quarta capa, NBR 6029:2023 3.6 NOTA / 4.1.2.2):
+    // sempre uma pagina impar em branco e sem moldura antes da 4ª capa (par).
+    _livro-abre(true)
+    _livro-marca-sem-moldura()
+    box(width: 0pt, height: 0pt)
+    pagebreak()
+  } else {
+    pagebreak(weak: true)
+  }
   set page(numbering: none)
   _livro-marca-sem-moldura()
 
@@ -703,8 +723,12 @@
 
   v(1fr)
 
-  // Ficha catalografica (parte inferior)
+  // Ficha catalografica (parte inferior; NBR 6029:2023 4.2.1.2.2 f exige nome e CRB)
   if ficha-catalografica != none {
+    assert(
+      bibliotecario != none and (type(bibliotecario) != str or bibliotecario.trim() != ""),
+      message: "book-title-page-verso(): quando `ficha-catalografica` é informada, `bibliotecario` (nome e número do registro no CRB) é obrigatório (NBR 6029:2023 4.2.1.2.2 f).",
+    )
     align(center)[
       #box(
         width: 12.5cm,
@@ -786,31 +810,42 @@
 }
 
 /// Epigrafe
-/// Conforme NBR 6029:2023 - pagina impar
-///
-/// A referencia da epigrafe vai em NOTA DE RODAPE (4.2.1.6): `autor` recebe a
-/// referencia (NBR 6023) ou so o nome do autor.
+/// Conforme NBR 6029:2023 4.2.1.6 - pagina impar, elaborada conforme a NBR 10520
+/// (ate 3 linhas: entre aspas; mais de 3 linhas: sem aspas, letra menor 10pt e
+/// espaco simples, NBR 10520:2023 7.1.1). A referencia (NBR 6023) vai
+/// obrigatoriamente em nota de rodape (4.2.1.6).
 ///
 /// Parametros:
 /// - citacao: texto da epigrafe
-/// - autor: referencia (ou autor) da epigrafe
-/// - em-nota: true (padrao) poe `autor` em nota de rodapé; false imprime
-///   "(autor)" ao lado da citacao (forma antiga, para autor simples)
-#let book-epigraph(citacao, autor, em-nota: true) = {
+/// - autor: referencia (NBR 6023) da epigrafe, inserida em nota de rodape
+#let book-epigraph(citacao, autor) = {
   _abre-impar()
   set page(numbering: none)
   v(1fr)
-  align(right)[
-    #box(width: 50%)[
-      #set par(first-line-indent: 0pt)
-      #set text(size: 11pt, style: "italic")
-      \u{201C}#citacao\u{201D}#if em-nota { footnote(autor) } else {
-        linebreak()
-        set text(style: "normal")
-        [(#autor)]
-      }
+  layout(avail => {
+    let w = avail.width * 0.5
+    let med = measure(width: w, {
+      set par(first-line-indent: 0pt)
+      set text(size: 11pt, style: "italic")
+      [\u{201C}#citacao\u{201D}]
+    })
+    // 3 linhas em 11pt com espaco 1,5 = (0.7 + 2 * 1.5 * 1.15) * 11pt = 4.15 * 11pt;
+    // 4 linhas = 5.875 * 11pt. Limiar intermediario: 5.0 * 11pt.
+    let longa = med.height > 5.0 * 11pt
+    align(right)[
+      #box(width: w)[
+        #if longa {
+          set par(first-line-indent: 0pt, leading: abnt-leading(1), spacing: abnt-leading(1))
+          set text(size: 10pt, style: "italic")
+          [#citacao#footnote(autor)]
+        } else {
+          set par(first-line-indent: 0pt)
+          set text(size: 11pt, style: "italic")
+          [\u{201C}#citacao\u{201D}#footnote(autor)]
+        }
+      ]
     ]
-  ]
+  })
 }
 
 // Lista de figuras de um ou mais tipos: nao sai se estiver vazia (4.2.1.7)
