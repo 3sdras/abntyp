@@ -23,7 +23,7 @@
 //
 // Normas implementadas:
 // - NBR 14724:2024 - Trabalhos academicos
-// - NBR 6023:2018 (versao corrigida 2:2020) - Referencias
+// - NBR 6023:2025 - Referencias
 // - NBR 10520:2023 - Citacoes (sistemas autor-data E numerico - ambos permitidos)
 // - NBR 6024:2012 - Numeracao progressiva
 // - NBR 6027:2012 - Sumario

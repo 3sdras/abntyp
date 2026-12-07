@@ -99,7 +99,7 @@ O pacote implementa as seguintes normas ABNT:
   table.hline(stroke: 0.5pt),
   // Normas principais para trabalhos acadêmicos
   [NBR 14724:2024], [Trabalhos acadêmicos -- Apresentação],
-  [NBR 6023:2018], [Referências -- Elaboração],
+  [NBR 6023:2025], [Referências -- Elaboração],
   [NBR 10520:2023], [Citações em documentos (sistemas autor-data e numérico)],
   [NBR 6024:2012], [Numeração progressiva das seções de um documento],
   [NBR 6027:2012], [Sumário -- Apresentação],
@@ -2150,7 +2150,7 @@ Template para livros e folhetos com todos os elementos pré-textuais e pós-text
 #book-toc()
 ```
 
-`book-epigraph` põe a referência da epígrafe em *nota de rodapé* (NBR 6029, 4.2.1.6): `autor` recebe a referência completa (NBR 6023) ou só o nome. `em-nota: false` volta a imprimir `(autor)` ao lado da citação.
+`book-epigraph` põe a referência da epígrafe em *nota de rodapé* (NBR 6029:2023, 4.2.1.6): `autor` recebe a referência completa (NBR 6023) ou só o nome. Epígrafes com mais de três linhas saem sem aspas, em 10 pt e espaço simples.
 
 A numeração das ilustrações é por tipo (o Typst numera por `kind`): para "Mapa 1", "Gráfico 1", "Mapa 2" use `container(tipo: "mapa", suplemento: "Mapa", ...)` e `book-list-illustrations(tipo: "mapa", titulo: "LISTA DE MAPAS")`. Sem tipos próprios, suplementos diferentes do mesmo tipo dividem a mesma contagem.
 
@@ -3079,12 +3079,14 @@ O que o pacote ainda não faz ou faz com ressalva. Cada item remete à seção d
 
 == Versão 0.8.0 (Dezembro 2026)
 
-Resultado da auditoria de conformidade com a NBR 14724:2024, a NBR 10520:2023 e a NBR 6023:2025 (que substitui a 6023:2018). Esta entrada lista o que muda na saída ou no uso, para quem atualiza da 0.7.0.
+Resultado da auditoria completa de conformidade de todas as normas ABNT do pacote contra os textos originais, coberta por suíte automatizada de medições em PDF (`tests/run_tests.py`). Esta entrada lista o que muda na saída ou no uso, para quem atualiza da 0.7.0.
 
 *Quebras (o documento antigo pode precisar de ajuste):*
 
 - O pacote exige o Typst 0.14 (`compiler = "0.14.0"`). No 0.13 o Typst descartava o `type` do `.bib`, e as teses saíam sem "Tese (Doutorado em …)" (NBR 6023, 7.1.2).
 - `@a @b` do mesmo autor sai `(Souza, 2001; Souza, 2002)`. Para a forma da NBR 10520, 6.1.7, `(Souza, 2001, 2002)`, use `#citar-anos(<a>, <b>)`.
+- `book-epigraph`: removido o parâmetro `em-nota` (a NBR 6029:2023, 4.2.1.6, exige a referência da epígrafe em nota de rodapé).
+- Validações estritas de requisitos "deve" (interrompem a compilação com mensagem explicativa): resumo com mais de um parágrafo ou enumeração de tópicos (NBR 6028, 4.1.2); `book-title-page-verso(ficha-catalografica:)` sem `bibliotecario` com CRB (NBR 6029, 4.2.1.2.2 f); `livro(volume:)` em algarismos romanos (NBR 6029, 4.2.1.2.1 e; passe conteúdo `[...]` para contornar falsos positivos); `periodical()` com ISSN inválido, volume/número não arábicos ou quebra de ordem estrutural (sumário estrangeiro antes do principal, editorial após artigo, instruções fora do fim); `poster()` / `academic-poster()` sem autor, sem conteúdo ou com resumo acima de 100 palavras / sem palavras-chave (NBR 15437, 4.3–4.6); `display-isbn` sem hífens oficiais ou ISBN/ISSN inválido em `display-*`/`ref-*`/`*-block` (ISO 2108 / NBR 10525); `indice()` com título genérico `"ÍNDICE"` sem `rotulo-tipo` ou cabeçalho com páginas e remissiva `ver` simultaneamente (NBR 6034, 6.4 e 6.10); `lombada(orientacao:)` inválida (NBR 12225) e `access-date()` com ano de menos de quatro dígitos (NBR 5892, 3.1.3).
 
 *Referências (NBR 6023:2025):*
 
@@ -3098,7 +3100,21 @@ Resultado da auditoria de conformidade com a NBR 14724:2024, a NBR 10520:2023 e 
 
 *Citações (NBR 10520:2023):* CSL auxiliares sincronizados (desambiguação por iniciais e letras ao misturar `@chave` e `#pag()`), `citar-anos`, `apud`/`pag`, sistema numérico, expressões latinas em itálico; `reiniciar-notas` exposto nos templates artigo, relatório, livro, projeto e periódico.
 
-*Trabalho acadêmico (NBR 14724:2024):* ilustrações (flutuação, larguras relativas, título e fonte), rodapé, frente-verso, `pagina-inicial`, errata sem número de página, sumário em espaço 1,5, travessão inquebrável.
+*Trabalho acadêmico (NBR 14724:2024), Numeração (NBR 6024:2012), Sumário (NBR 6027:2012) e Resumo (NBR 6028:2021):* ilustrações (flutuação, larguras relativas, título e fonte), rodapé, frente-verso, `pagina-inicial`, errata sem número de página, sumário em espaço 1,5 com paginação à direita, travessão inquebrável, numeração progressiva limitada à seção quinária, parágrafo único obrigatório no resumo e palavras-chave sem ponto duplo.
+
+*Templates específicos:*
+- *Artigo científico (NBR 6022:2018):* legendas em 10 pt, equações `(1)` à direita, ordem pós-textual com bibliografia e `lang` do abstract (também em `periodical-article`).
+- *Projeto de pesquisa (NBR 15287:2025):* paginação multivolume (`pagina-inicial` ímpar em frente-verso), ordem pós-textual, folha de rosto, equações e alíneas em `recursos()`.
+- *Relatório técnico (NBR 10719:2015):* verso da folha de rosto contado em frente-verso, legendas em 10 pt, agradecimentos e formulário de identificação sem ponto duplo.
+- *Livros e folhetos (NBR 6029:2023):* 3ª capa em frente-verso, volume arábico, CRB obrigatório na ficha catalográfica, epígrafe longa sem aspas em 10 pt espaço simples com nota de rodapé, travessão em apêndice/anexo, `Página` na errata e colofão sem título corrente.
+- *Publicação periódica (NBR 6021:2015):* `periodical-second-cover`, `periodical-third-cover` e `periodical-back-cover` sem numeração; `frente-verso: true`; legenda bibliográfica no verso da folha de rosto, `titulo-abreviado`, `suplemento` e `formato-legenda: "compacto"`; sumário bilíngue (`idioma:`) e instruções na 3ª capa listadas como `"3ª capa"`.
+- *Pôsteres (NBR 15437:2006):* `local`, `data` e `tamanho-minimo` configurável (inclusive para pôsteres eletrônicos 16:9); altura restante nas colunas equilibradas; `REFERÊNCIAS` sticky com linha em branco de espaço simples (NBR 6023, 6.3).
+
+*Normas auxiliares:*
+- *Índice (NBR 6034:2004):* ordenação pelo texto plano de termos formatados (`[_Homo sapiens_]`), páginas romanas separadas das arábicas (`i, 1`), `categoria:` e `chave:` para índice geral sem fundir homógrafos.
+- *Ordem alfabética (NBR 6033:1989):* numerais romanos iniciais (`II`..`XXXIX`) e ordinais pospostos a nomes (`II`..`XXXIX`, incl. `V`/`X`), entradas complexas (`3.2.1`, `4.3.1`, `4.3.2`, `4.5`) e apóstrofos ignorados sem quebrar siglas (`CD`, `CV`, `DC`, `MIX`) nem artigos estrangeiros.
+- *Revisão de originais (NBR 6025:2002):* sinais automáticos na margem direita (1 coluna) ou esquerda/direita (2 colunas) em `review-mode(colunas:, barra:)` com escala anti-quebra; `sem-margem()` (usado por `review-legend()`) com contador de profundidade; 5 sinais da Tabela 1 (`transpor-palavras`, `subscrever-caractere`, `sobrescrever-caractere`, `mover-com-seta`, `barra-atencao`) e sinais de alinhamento da Tabela 2.
+- *Lombada (NBR 12225:2004), Datas (NBR 5892:2019), ISBN (ISO 2108) e ISSN (NBR 10525):* `lombada-preview` com logo rotacionado e reserva real de 30 mm; `isbn10-to-isbn13` e validadores rejeitando caracteres estranhos no meio do número; `format-isbn` inferindo grupo pela tabela D.2.
 
 == Versão 0.7.0 (Outubro 2026)
 

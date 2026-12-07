@@ -85,7 +85,7 @@ O ABNTyp implementa as seguintes normas ABNT (edições de 1989 a 2025, conforme
 | Norma     | Título                                    | Versão   |
 | --------- | ----------------------------------------- | -------- |
 | NBR 14724 | Trabalhos acadêmicos — Apresentação       | **2024** |
-| NBR 6023  | Referências — Elaboração                  | **2018** |
+| NBR 6023  | Referências — Elaboração                  | **2025** |
 | NBR 10520 | Citações em documentos — Apresentação     | **2023** |
 | NBR 6024  | Numeração progressiva das seções          | 2012     |
 | NBR 6027  | Sumário — Apresentação                    | 2012     |

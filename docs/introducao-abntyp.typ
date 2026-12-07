@@ -2498,7 +2498,7 @@ Os dados passados a `livro()` (título, subtítulo, autor, editora, local, ano, 
 *Elementos do livro* (cada função abre a sua página; com `frente-verso: true`, os que a norma manda abrir no anverso começam em página ímpar, e as páginas deixadas em branco não levam cabeçalho nem número):
 
 - `book-errata(referencia:, itens:)`: errata em tabela "Folha / Linha / Onde se lê / Leia-se" (a `errata()` do relatório e do trabalho acadêmico é outra função, de mesmo propósito).
-- `book-epigraph(citacao, autor)`: a referência da epígrafe vai em nota de rodapé (NBR 6029, 4.2.1.6); `em-nota: false` volta ao `(autor)` ao lado.
+- `book-epigraph(citacao, autor)`: a referência da epígrafe vai em nota de rodapé (NBR 6029:2023, 4.2.1.6).
 - `book-guarda(conteudo:)`: folha de guarda, sem cabeçalho nem número.
 - `book-list-illustrations(tipo:, titulo:)`, `book-list-tables()` e `book-list-quadros()`: listas que não saem se não houver o que listar.
 - `book-orelha(biografia:, comentario:, publico:, outros:, largura:)`: uma página estreita para cada orelha da sobrecapa (NBR 6029, 4.1.5). A sobrecapa não tem função própria: é a composição de `book-cover()`, `book-orelha()` e `book-back-cover()`, na ordem da sua gráfica.
