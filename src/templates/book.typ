@@ -131,7 +131,7 @@
     if limpo == "" { none }
     else if limpo.match(regex("^[0-9]+$")) != none { [Volume #limpo] }
     else {
-      let ultimo = limpo.split(regex("\s+")).last().replace(regex("[.,;:]+$"), "")
+      let ultimo = limpo.split(regex("\s+")).last().replace(regex("^[(\[]+|[.,;:)\]]+$"), "")
       if ultimo != "" and ultimo.match(regex("(?i)^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$")) != none {
         panic("livro(): volume \"" + v + "\" em algarismos romanos não é permitido (NBR 6029:2023 4.2.1.2.1 e exige algarismos arábicos, ex.: volume: 3 ou volume: \"Tomo 3\").")
       }

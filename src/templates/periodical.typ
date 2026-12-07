@@ -51,9 +51,13 @@
   }
 }
 
-// Marcas de pagina para suprimir cabecalho/rodape em capas, folha de rosto/verso
+// Marcas de pagina para suprimir cabecalho/rodape em capas, folha de rosto
 // e paginas em branco geradas por `pagebreak(to: "odd" | "even")` em frente-verso.
 #let _per-marca-sem-moldura() = [#metadata(none) <abnt-per-sem-moldura>]
+#let _per-marca-verso-rosto() = [#metadata(none) <abnt-per-verso-rosto>]
+#let _per-verso-rosto() = {
+  here().page() in query(<abnt-per-verso-rosto>).map(m => m.location().page())
+}
 #let _per-sem-moldura() = {
   let atual = here().page()
   let paginas(rotulo) = query(rotulo).map(m => m.location().page())
@@ -125,10 +129,9 @@
       [#volume]
     }
     if suplemento != none {
-      partes.push(desig)
-      partes.push([#suplemento])
-      if paginas != none { partes.push([p. #paginas]) }
-    } else if paginas != none {
+      desig = [#desig, #suplemento]
+    }
+    if paginas != none {
       partes.push([#desig:#paginas])
     } else {
       partes.push(desig)
@@ -167,8 +170,9 @@
 /// - titulo-abreviado: titulo abreviado oficial para a legenda bibliografica (5.7.2.1);
 ///   se `none`, abrevia automaticamente com `abbreviate-title(titulo)`
 /// - issn: numero ISSN (validado conforme NBR 10525 quando string)
-/// - volume: numero do volume em algarismos arabicos (5.2)
-/// - numero: numero do fasciculo em algarismos arabicos, ou acumulado ex. "1/3" (5.3)
+/// - volume: numero do volume em algarismos arabicos (5.2); para texto livre passe conteudo
+/// - numero: numero do fasciculo em algarismos arabicos, ou acumulado ex. "1/3" (5.3);
+///   para fasciculos especiais sem numero arabico, passe conteudo (ex.: `numero: [esp.]`)
 /// - suplemento: indicacao de suplemento (5.4; exibido na capa, folha de rosto e legenda)
 /// - ano: ano de publicacao
 /// - mes-inicio: mes inicial (1-12)
@@ -180,13 +184,16 @@
 /// - doi: identificador DOI (informativo; o DOI de cada artigo vai em `periodical-article(doi:)`)
 /// - pagina-inicial: numero da pagina em que o fasciculo comeca (padrao: 1). A
 ///   numeracao e sequencial do primeiro ao ultimo fasciculo do volume (NBR 6021 5.6):
-///   informe aqui a pagina seguinte a ultima do fasciculo anterior. As capas nao sao
-///   numeradas (5.6.2); a folha de rosto leva `pagina-inicial`.
+///   informe aqui a pagina seguinte a ultima do fasciculo anterior (em frente-verso, se o
+///   fasciculo anterior terminou em pagina impar com verso em branco antes da 3a capa,
+///   considere a paridade para que a folha de rosto seguinte abra em numero impar). As
+///   capas nao sao numeradas (5.6.2); a folha de rosto leva `pagina-inicial`.
 /// - formato-legenda: "abreviado" (padrao, 5.7.2.3 a: `v. 5, n. 6, p. 100-122`) ou
 ///   "compacto" (5.7.2.3 b: `5(6):100-122`)
-/// - frente-verso: se `true`, usa margens espelhadas (3cm interna / 2cm externa),
-///   numero de pagina no canto superior externo (direita nas impares, esquerda nas pares),
-///   folha de rosto em pagina impar e quarta capa em pagina par
+/// - frente-verso: se `true`, aplica margens espelhadas (3cm interna / 2cm externa —
+///   escolha de projeto grafico do template, NBR 6021:2015 5.1), numero de pagina no
+///   canto superior externo (direita nas impares, esquerda nas pares), folha de rosto em
+///   pagina impar e quarta capa em pagina par (inserindo 3a capa vazia se omitida)
 /// - fonte: fonte a usar
 /// - enumeracao: "abnt" (padrao: alineas a), b), c); subalineas com travessao) ou
 ///   "latex" (1., a), i), A.)
@@ -231,8 +238,8 @@
     reiniciar-notas: reiniciar-notas,
   )
 
-  // Margens (espelhadas em frente-verso), paginacao em 10pt uniforme e legenda
-  // bibliografica no rodape (NBR 6021:2015 5.6, 5.7.1)
+  // Margens (escolha de projeto grafico do template, NBR 6021:2015 5.1), paginacao em
+  // 10pt uniforme (5.6) e legenda bibliografica no rodape em todas as paginas do fasciculo (5.7.1)
   set page(
     margin: if frente-verso {
       (top: 3cm, bottom: 2cm, inside: 3cm, outside: 2cm)
@@ -241,7 +248,7 @@
     },
     numbering: none,
     header: context {
-      if _per-sem-moldura() { return }
+      if _per-sem-moldura() or _per-verso-rosto() { return }
       let alinhamento = if frente-verso and calc.even(here().page()) { left } else { right }
       align(alinhamento, text(size: 10pt, str(counter(page).get().first())))
     },
@@ -249,20 +256,27 @@
       if _per-sem-moldura() { return }
       let data = _per-data(dia, mes-inicio, mes-fim, ano)
 
-      // Intervalo de paginas do artigo ou secao corrente (5.7.1.2 e): da marca que
-      // comecou ate esta pagina ate a pagina anterior a da marca seguinte (a ultima
-      // vai ate a ultima pagina numerada do fasciculo, excluindo 3a/4a capas).
-      let atual = counter(page).get().first()
-      let inicios = query(<abnt-per-secao>).map(m => counter(page).at(m.location()).first())
-      let ate-aqui = inicios.filter(n => n <= atual)
-      let paginas = str(atual)
-      if ate-aqui.len() > 0 {
-        let inicio = ate-aqui.last()
-        let seguintes = inicios.filter(n => n > atual)
-        let fim = if seguintes.len() > 0 { calc.max(inicio, seguintes.first() - 1) } else {
-          _per-ultima-pagina()
+      let paginas = if _per-verso-rosto() {
+        // Verso da folha de rosto: legenda do fasciculo como um todo (NBR 6021:2015 5.7.1 + 5.7.1.1)
+        let fim = _per-ultima-pagina()
+        if fim > pagina-inicial { str(pagina-inicial) + "-" + str(fim) } else { str(pagina-inicial) }
+      } else {
+        // Intervalo de paginas do artigo ou secao corrente (5.7.1.2 e): da marca que
+        // comecou ate esta pagina ate a pagina anterior a da marca seguinte (a ultima
+        // vai ate a ultima pagina numerada do fasciculo, excluindo 3a/4a capas).
+        let atual = counter(page).get().first()
+        let inicios = query(<abnt-per-secao>).map(m => counter(page).at(m.location()).first())
+        let ate-aqui = inicios.filter(n => n <= atual)
+        if ate-aqui.len() > 0 {
+          let inicio = ate-aqui.last()
+          let seguintes = inicios.filter(n => n > atual)
+          let fim = if seguintes.len() > 0 { calc.max(inicio, seguintes.first() - 1) } else {
+            _per-ultima-pagina()
+          }
+          if fim > inicio { str(inicio) + "-" + str(fim) } else { str(inicio) }
+        } else {
+          str(atual)
         }
-        paginas = if fim > inicio { str(inicio) + "-" + str(fim) } else { str(inicio) }
       }
 
       set text(size: 10pt)
@@ -580,7 +594,8 @@
   outras-informacoes: none,
 ) = {
   pagebreak(weak: true)
-  _per-marca-sem-moldura()
+  // Sem numero no cabecalho, mas mantem legenda do fasciculo no rodape (5.7.1)
+  _per-marca-verso-rosto()
   set text(size: 10pt, top-edge: abnt-top-edge, bottom-edge: abnt-bottom-edge)
   set par(first-line-indent: 0pt, leading: abnt-leading(1), spacing: abnt-leading(1))
 
@@ -647,6 +662,17 @@
   idioma: "pt",
 ) = {
   pagebreak(weak: true)
+  if idioma == "pt" {
+    [#metadata("pt") <abnt-per-sumario>]
+  } else {
+    context {
+      let antes = query(selector(<abnt-per-sumario>).before(here()))
+      assert(
+        antes.len() > 0,
+        message: "periodical-toc(): a versão do sumário em língua estrangeira deve ser inserida após o sumário na língua do texto (NBR 6021:2015 4.3.3).",
+      )
+    }
+  }
   align(center)[
     #text(weight: "bold", size: 12pt, upper(titulo))
   ]
@@ -688,6 +714,13 @@
   conteudo,
 ) = {
   pagebreak(weak: true)
+  context {
+    let artigos-antes = query(selector(<abnt-per-artigo>).before(here()))
+    assert(
+      artigos-antes.len() == 0,
+      message: "editorial(): o editorial deve preceder os elementos textuais (NBR 6021:2015 4.3.4).",
+    )
+  }
   _per-marca(titulo, titulo-en: titulo-en)
   heading(level: 1, numbering: none, titulo)
   conteudo
@@ -761,6 +794,7 @@
   body,
 ) = {
   pagebreak(weak: true)
+  [#metadata(none) <abnt-per-artigo>]
   _per-marca(titulo, subtitulo: subtitulo, titulo-en: titulo-en, autores: autores)
   counter(math.equation).update(0)
 
@@ -793,6 +827,13 @@
 ) = {
   pagebreak(weak: true)
   _per-marca(titulo, titulo-en: titulo-en)
+  context {
+    let depois = query(selector(<abnt-per-secao>).after(here()))
+    assert(
+      depois.len() == 0,
+      message: "author-guidelines(): as instruções editoriais para os autores devem ser impressas na última página numerada do fascículo ou na terceira capa (NBR 6021:2015 4.5.2).",
+    )
+  }
   heading(level: 1, numbering: none, titulo)
   set par(first-line-indent: 0pt)
   conteudo
@@ -810,6 +851,7 @@
       pagebreak(weak: true)
     }
   }
+  [#metadata(none) <abnt-per-terceira-capa>]
   _per-marca-sem-moldura()
   set par(first-line-indent: 0pt)
   conteudo
@@ -818,10 +860,17 @@
 /// Quarta capa do fasciculo
 /// Conforme NBR 6021:2015 4.1.4 (comentarios, lancamentos, anuncios etc.)
 /// Nao recebe numeracao de paginas nem legenda bibliografica (5.6.2).
+/// Em frente-verso, se nenhuma terceira capa foi inserida, abre uma terceira capa
+/// em branco (pagina impar) antes da quarta capa (pagina par), evitando que a quarta
+/// capa caia no verso da ultima folha do miolo (NBR 6021:2015 3.1, 4.1).
 #let periodical-back-cover(conteudo) = {
   [#metadata(none) <abnt-per-fim-miolo>]
   context {
     if _per-meta.get().at("frente-verso", default: false) {
+      if query(<abnt-per-terceira-capa>).len() == 0 {
+        _per-abre(true)
+        _per-marca-sem-moldura()
+      }
       _per-abre(false)
     } else {
       pagebreak(weak: true)

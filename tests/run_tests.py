@@ -954,6 +954,7 @@ def test_nbr6029_livro(tmpdir):
     _must_fail('#show: livro.with(titulo: "T", volume: "III")\n#book-title-page()\n', "arábicos", "vol_romano")
     _must_fail('#show: livro.with(titulo: "T", volume: "Tomo IV")\n#book-title-page()\n', "arábicos", "tomo_romano")
     _must_fail('#show: livro.with(titulo: "T", volume: "Tomo IV.")\n#book-title-page()\n', "arábicos", "tomo_romano_ponto")
+    _must_fail('#show: livro.with(titulo: "T", volume: "Tomo (IV)")\n#book-title-page()\n', "arábicos", "tomo_romano_paren")
     _must_fail('#show: livro.with(titulo: "T", volume: "Livro II")\n#book-title-page()\n', "arábicos", "livro_romano")
     _must_fail('#show: livro.with(titulo: "T", volume: "Fascículo III")\n#book-title-page()\n', "arábicos", "fasciculo_romano")
     _must_fail('#show: livro.with(titulo: "T", volume: "Volume 2, parte I")\n#book-title-page()\n', "arábicos", "parte_romano")
@@ -1055,10 +1056,14 @@ def test_nbr6021_periodico(tmpdir):
             f"6021 4.1.1 c/d / 5.5.1.1: volume, número e meses por extenso na capa:\n{p1_txt}"
         assert "Instituto Brasileiro de Exemplo" in p1_txt, "6021 4.1.1 e: instituição ausente na capa"
 
-        # 5.6.2: 1ª, 2ª, 3ª e 4ª capas + folha de rosto + verso sem cabeçalho nem rodapé
-        for pi in (0, 1, 2, 3, 12, 13):
+        # 5.6.2: 1ª, 2ª, 3ª e 4ª capas + folha de rosto sem cabeçalho nem rodapé;
+        # verso da folha de rosto (P4) sem número no cabeçalho, mas com legenda do fascículo no rodapé (5.7.1)
+        for pi in (0, 1, 2, 12, 13):
             assert hdr_words(pdf.pages[pi]) == [], f"6021 5.6.2: P{pi+1} não deve ter número no cabeçalho: {hdr_words(pdf.pages[pi])}"
             assert ftr_words(pdf.pages[pi]) == [], f"6021: P{pi+1} não deve ter legenda no rodapé: {ftr_words(pdf.pages[pi])}"
+        assert hdr_words(pdf.pages[3]) == [], f"6021: P4 (verso) não deve ter número no cabeçalho: {hdr_words(pdf.pages[3])}"
+        assert "Rev. Bras. Normas, Brasília, v. 4, n. 2/3, p. 101-110, maio/ago. 2026." in ftr_text(pdf.pages[3]), \
+            f"6021 5.7.1: verso da folha de rosto (P4) deve exibir legenda do fascículo no rodapé: '{ftr_text(pdf.pages[3])}'"
 
         # 4.3.1.1 + 5.7.1.1: folha de rosto (P3) com título, subtítulo, ISSN acima da legenda completa (101-110, excluindo capas!)
         p3_txt = pdf.pages[2].extract_text() or ""
@@ -1166,6 +1171,8 @@ def test_nbr6021_periodico(tmpdir):
         '#periodical-article(titulo: "Artigo Anual", autores: ((name: "A. Autor"),))[\n'
         '  = Seção\n'
         '  #bibliographic-legend(titulo-abreviado: "Rev. Flor", local: "Rio de Janeiro", volume: 5, numero: "1/6", paginas: "9-18", dia: 16, mes-inicio: 9, ano: 2014, formato: "compacto")\n'
+        '  #parbreak()\n'
+        '  #bibliographic-legend(titulo-abreviado: "Rev. Flor", local: "Rio de Janeiro", volume: 4, numero: 2, suplemento: "Supl. 1", paginas: "1-4", ano: 2026, formato: "compacto")\n'
         ']\n'
     )
     with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_6021_var_", suffix=".typ", delete=False) as f:
@@ -1190,6 +1197,64 @@ def test_nbr6021_periodico(tmpdir):
         p4_txt = pdf.pages[3].extract_text() or ""
         assert "Rev. Flor, Rio de Janeiro, 5(1/6):9-18, 16 set. 2014." in p4_txt, \
             f"6021 5.7.2.3 b / 5.7.2.4: legenda compacta com data diária:\n{p4_txt}"
+        assert "Rev. Flor, Rio de Janeiro, 4(2), Supl. 1:1-4, 2026." in p4_txt, \
+            f"6021 5.7.2.3 b: legenda compacta com suplemento deve manter dois-pontos:\n{p4_txt}"
+
+    # 3b) Frente-verso SEM 3ª capa com miolo terminando em ÍMPAR (P5) e em PAR (P6)
+    fv_impar_txt = (
+        '#import "/lib.typ": *\n'
+        '#show: periodical.with(titulo: "Revista FV", issn: "0317-8471", volume: 1, numero: 1, ano: 2026, local: "Brasília", frente-verso: true)\n'
+        '#periodical-cover()\n'
+        '#periodical-title-page()\n'
+        '#periodical-title-page-verso(ano-copyright: 2026, detentor-copyright: "Editora")\n'
+        '#periodical-article(titulo: "Artigo Único", autores: ((name: "A. Autor"),))[\n'
+        '  = Seção\n'
+        '  Última página do miolo em ímpar.\n'
+        ']\n'
+        '#periodical-back-cover[Quarta capa após miolo ímpar.]\n'
+    )
+    with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_6021_fvi_", suffix=".typ", delete=False) as f:
+        f.write(fv_impar_txt)
+        fvi_src = f.name
+    fvi_pdf = os.path.join(tmpdir, "nbr6021_fv_sem_c3_impar.pdf")
+    try:
+        compile_typ(fvi_src, fvi_pdf)
+    finally:
+        os.unlink(fvi_src)
+    with pdfplumber.open(fvi_pdf) as pdf:
+        # P1=capa, P2=branco, P3=rosto (1-3), P4=verso (2), P5=artigo (3, ímpar),
+        # P6=verso em branco do miolo, P7=3ª capa vazia, P8=4ª capa (par)
+        art_idx = find_page(pdf, "Última página do miolo em ímpar.")
+        c4_idx = find_page(pdf, "Quarta capa após miolo ímpar.")
+        assert (art_idx + 1) % 2 == 1, f"6021 FV: miolo deveria terminar em ímpar, caiu em P{art_idx+1}"
+        assert c4_idx == art_idx + 3 and (c4_idx + 1) % 2 == 0, \
+            f"6021 FV 3.1/4.1: 4ª capa após miolo ímpar (P{art_idx+1}) deve ter verso em branco + 3ª capa vazia (c4=P{c4_idx+1})"
+        for br in (art_idx + 1, art_idx + 2):
+            assert (pdf.pages[br].extract_text() or "").strip() == "", f"6021 FV: P{br+1} deve ficar vazia"
+            assert hdr_words(pdf.pages[br]) == [] and ftr_words(pdf.pages[br]) == [], f"6021 FV: P{br+1} sem moldura"
+        assert "p. 1-3," in (pdf.pages[2].extract_text() or ""), \
+            f"6021 FV: legenda da folha de rosto deve contar só até o miolo (1-3):\n{pdf.pages[2].extract_text()}"
+
+    fv_par_txt = fv_impar_txt.replace(
+        "Última página do miolo em ímpar.",
+        "Página 1 do artigo.\n#pagebreak()\nÚltima página do miolo em par."
+    ).replace("Quarta capa após miolo ímpar.", "Quarta capa após miolo par.")
+    with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_6021_fvp_", suffix=".typ", delete=False) as f:
+        f.write(fv_par_txt)
+        fvp_src = f.name
+    fvp_pdf = os.path.join(tmpdir, "nbr6021_fv_sem_c3_par.pdf")
+    try:
+        compile_typ(fvp_src, fvp_pdf)
+    finally:
+        os.unlink(fvp_src)
+    with pdfplumber.open(fvp_pdf) as pdf:
+        art_idx = find_page(pdf, "Última página do miolo em par.")
+        c4_idx = find_page(pdf, "Quarta capa após miolo par.")
+        assert (art_idx + 1) % 2 == 0, f"6021 FV: miolo deveria terminar em par, caiu em P{art_idx+1}"
+        assert c4_idx == art_idx + 2 and (c4_idx + 1) % 2 == 0, \
+            f"6021 FV 3.1/4.1: 4ª capa após miolo par (P{art_idx+1}) deve ter 3ª capa vazia P{art_idx+2} (c4=P{c4_idx+1})"
+        assert (pdf.pages[art_idx + 1].extract_text() or "").strip() == "", "6021 FV: 3ª capa vazia deve ficar em branco"
+        assert hdr_words(pdf.pages[art_idx + 1]) == [] and ftr_words(pdf.pages[art_idx + 1]) == [], "6021 FV: 3ª capa vazia sem moldura"
 
     # 4) Validações negativas (ISSN inválido e volume/número em romanos)
     def _must_fail(body, expected_substr, label):
@@ -1207,6 +1272,27 @@ def test_nbr6021_periodico(tmpdir):
     _must_fail('#show: periodical.with(titulo: "T", issn: "0317-8472")\n#periodical-cover()\n', "ISSN", "issn_invalido")
     _must_fail('#show: periodical.with(titulo: "T", volume: "IV")\n#periodical-cover()\n', "arábicos", "vol_romano")
     _must_fail('#show: periodical.with(titulo: "T", numero: "II")\n#periodical-cover()\n', "arábicos", "num_romano")
+    # 4.3.3: sumário em língua estrangeira antes do sumário em português
+    _must_fail(
+        '#show: periodical.with(titulo: "T", volume: 1, numero: 1)\n'
+        '#periodical-toc(titulo: "CONTENTS", idioma: "en")\n'
+        '#periodical-toc()\n',
+        "língua estrangeira", "toc_en_antes_pt"
+    )
+    # 4.3.4: editorial depois de artigo
+    _must_fail(
+        '#show: periodical.with(titulo: "T", volume: 1, numero: 1)\n'
+        '#periodical-article(titulo: "A")[Texto.]\n'
+        '#editorial[Texto.]\n',
+        "preceder", "editorial_depois_artigo"
+    )
+    # 4.5.2: instruções para autores fora do fim (seguidas de artigo)
+    _must_fail(
+        '#show: periodical.with(titulo: "T", volume: 1, numero: 1)\n'
+        '#author-guidelines[Normas.]\n'
+        '#periodical-article(titulo: "A")[Texto.]\n',
+        "última página", "instrucoes_fora_do_fim"
+    )
 
     # 5) Validação de examples/periodico-exemplo.typ com pdfplumber
     ex_pdf = os.path.join(tmpdir, "periodico_exemplo.pdf")
