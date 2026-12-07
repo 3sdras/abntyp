@@ -1,19 +1,22 @@
-// Template para Poster Tecnico e Cientifico conforme NBR 15437:2006
+// Template para Poster Tecnico e Cientifico conforme ABNT NBR 15437:2006
 //
-// Estrutura:
-// - Titulo (obrigatorio) - parte superior
-// - Subtitulo (opcional) - diferenciado tipograficamente ou separado por :
-// - Autor (obrigatorio) - logo abaixo do titulo
-// - Informacoes complementares (opcional) - instituicao, cidade, estado, pais, etc.
-// - Resumo (opcional) - ate 100 palavras, seguido de palavras-chave
-// - Conteudo (obrigatorio) - ideias centrais em texto/tabelas/ilustracoes
-// - Referencias (opcional) - conforme NBR 6023
+// Estrutura (secao 4):
+// - 4.1 Titulo (obrigatorio) - parte superior
+// - 4.2 Subtitulo (opcional) - diferenciado tipograficamente ou separado por :
+// - 4.3 Autor (obrigatorio) - autoria pessoal ou entidade, logo abaixo do titulo
+//       (Nota: em trabalhos academicos, pode(m) ser mencionado(s) o(s) orientador(es))
+// - 4.4 Informacoes complementares (opcional) - instituicao, local (cidade/estado/pais),
+//       endereco postal/eletronico, data e demais informacoes relevantes
+// - 4.5 Resumo (opcional) - conforme NBR 6028, ate 100 palavras, seguido das palavras-chave
+// - 4.6 Conteudo (obrigatorio) - ideias centrais em texto/tabelas (IBGE)/ilustracoes
+// - 4.7 Referencias (opcional) - conforme NBR 6023
 //
-// Dimensoes recomendadas:
-// - Largura: 0,60m a 0,90m
-// - Altura: 0,90m a 1,20m
-//
-// O poster deve ser legivel a pelo menos 1 metro de distancia
+// Regras gerais (secao 5):
+// - 5.1 Suporte: impresso ou meio eletronico
+// - 5.2 Dimensoes recomendadas para poster impresso: largura 0,60 m a 0,90 m; altura 0,90 m a 1,20 m
+// - 5.3 Projeto grafico de responsabilidade do autor; legivel a pelo menos 1 m de distancia
+
+#import "../elements/abstract.typ": _formatar-palavras-chave, _texto-plano, _exigir-paragrafo-unico
 
 // ---------------------------------------------------------------------------
 // Apoio interno
@@ -48,8 +51,33 @@
   if luz > 0.6 { black } else { white }
 }
 
-// Configuração comum de `poster()` e `academic-poster()`: documento, página,
-// texto, parágrafo, títulos e legendas. Usada como `show: _poster-base.with(...)`.
+// Valida titulo, autores, dimensoes positivas e legibilidade (NBR 15437:2006 4.1, 4.3, 5.2, 5.3)
+#let _poster-validar(funcao, titulo, autores, largura, altura, tamanho-titulo, tamanho-corpo) = {
+  let titulo-ok = if titulo == none { false } else if type(titulo) == str { titulo.trim() != "" } else { true }
+  assert(
+    titulo-ok,
+    message: funcao + "(): informe o titulo (NBR 15437:2006 4.1: o título é obrigatório).",
+  )
+  assert(
+    autores.len() > 0,
+    message: funcao + "(): informe ao menos um autor, pessoal ou entidade (NBR 15437:2006 4.3: o autor é obrigatório).",
+  )
+  assert(
+    largura > 0cm and altura > 0cm,
+    message: funcao + "(): largura e altura devem ser positivas.",
+  )
+  assert(
+    tamanho-corpo >= 18pt,
+    message: funcao + "(): tamanho-corpo deve ser >= 18pt para legibilidade a 1 m de distância (NBR 15437:2006 5.3).",
+  )
+  assert(
+    tamanho-titulo >= tamanho-corpo,
+    message: funcao + "(): tamanho-titulo deve ser maior ou igual a tamanho-corpo (NBR 15437:2006 4.1, 5.3).",
+  )
+}
+
+// Configuracao comum de `poster()` e `academic-poster()`: documento, pagina,
+// texto, paragrafo, titulos e legendas. Usada como `show: _poster-base.with(...)`.
 #let _poster-base(
   titulo,
   autores,
@@ -122,11 +150,14 @@
   body
 }
 
-// Título e subtítulo: o título leva os dois pontos e o subtítulo vem na linha
-// seguinte, em tamanho menor (NBR 15437 4.2: diferenciado tipograficamente ou
-// separado por dois pontos)
+// Título e subtítulo: o título leva os dois pontos (se já não terminar com pontuação)
+// e o subtítulo vem na linha seguinte, em tamanho menor (NBR 15437:2006 4.2: diferenciado
+// tipograficamente ou separado por dois pontos)
 #let _poster-titulo(titulo, subtitulo, tamanho, cor) = {
-  text(weight: "bold", size: tamanho, fill: cor)[#upper(titulo)#if subtitulo != none [:]]
+  let sep = if subtitulo == none { none }
+    else if type(titulo) == str and titulo.trim().ends-with(regex("[:?!.]")) { none }
+    else { ":" }
+  text(weight: "bold", size: tamanho, fill: cor)[#upper(titulo)#sep]
   if subtitulo != none {
     linebreak()
     text(size: tamanho * 0.6)[#subtitulo]
@@ -163,9 +194,10 @@
   }
 }
 
-// Cabeçalho (centralizado, sem justificar nem hifenizar): título, autores,
-// orientador, instituição, departamento e contato. Textos secundários não ficam
-// abaixo de 20 pt (NBR 15437 5.3: legível a 1 m).
+// Cabeçalho (centralizado, sem justificar nem hifenizar): título (4.1), subtítulo (4.2),
+// autores (4.3), orientador(es) (4.3 Nota) e informações complementares (4.4: instituição,
+// departamento, local, data e contato). Textos secundários não ficam abaixo de 20 pt
+// (NBR 15437:2006 5.3: legível a 1 m).
 #let _poster-cabecalho(
   titulo,
   subtitulo,
@@ -173,6 +205,8 @@
   orientador,
   instituicao,
   departamento,
+  local,
+  data,
   contato,
   tamanho-corpo,
   tamanho-titulo,
@@ -187,9 +221,11 @@
 
   _poster-autores(autores, tamanho-corpo * 1.3, _poster-piso(tamanho-corpo * 0.9))
 
-  if orientador != none {
+  let orientadores = _poster-lista(orientador)
+  if orientadores.len() > 0 {
     linebreak()
-    text(size: tamanho-corpo)[Orientador: #orientador]
+    let rotulo = if orientadores.len() > 1 { "Orientadores: " } else { "Orientador: " }
+    text(size: tamanho-corpo)[#rotulo#orientadores.join(", ")]
   }
 
   if instituicao != none {
@@ -202,16 +238,35 @@
     text(size: _poster-piso(tamanho-corpo * 0.9), departamento)
   }
 
+  let local-data = (local, data).filter(x => x != none)
+  if local-data.len() > 0 {
+    linebreak()
+    text(size: _poster-piso(tamanho-corpo * 0.85), local-data.join(" — "))
+  }
+
   if contato != none {
     linebreak()
     text(size: _poster-piso(tamanho-corpo * 0.8), contato)
   }
 }
 
-// Resumo em caixa (texto sempre escuro: o fundo da caixa é claro) e
-// palavras-chave separadas por "; " e finalizadas por ponto
+// Resumo em caixa conforme NBR 15437:2006 4.5 e NBR 6028:2021:
+// parágrafo único, até 100 palavras, seguido das palavras-chave separadas por "; "
+// e finalizadas por ponto.
 #let _poster-resumo(texto-resumo, palavras-chave, cor-destaque, tamanho-corpo) = {
   if texto-resumo != none {
+    _exigir-paragrafo-unico(texto-resumo, funcao: "poster (resumo)")
+    let plano = _texto-plano(texto-resumo).trim()
+    let n-palavras = if plano == "" { 0 } else { plano.split(regex("\s+")).filter(w => w != "").len() }
+    assert(
+      n-palavras <= 100,
+      message: "poster(): o resumo deve ter até 100 palavras (NBR 15437:2006 4.5; encontradas " + str(n-palavras) + ").",
+    )
+    let kw-formatado = _formatar-palavras-chave(palavras-chave)
+    assert(
+      kw-formatado != none,
+      message: "poster(): o resumo deve ser seguido das palavras-chave (NBR 15437:2006 4.5; NBR 6028:2021 4.2).",
+    )
     box(
       width: 100%,
       inset: 1em,
@@ -223,11 +278,8 @@
       #linebreak()
       #v(0.3em)
       #texto-resumo
-      #if palavras-chave.len() > 0 {
-        v(0.5em)
-        text(weight: "bold")[Palavras-chave: ]
-        [#palavras-chave.join("; ").]
-      }
+      #v(0.5em)
+      #text(weight: "bold")[Palavras-chave: ]#kw-formatado
     ]
     v(1cm)
   }
@@ -275,24 +327,29 @@
 ///   texto ou um dicionário `(name: "...", affiliation: "...")`. Um autor só
 ///   pode ser passado sem lista. As afiliações saem numeradas por instituição
 ///   distinta
-/// - instituicao: instituicao principal
-/// - contato: informacoes de contato (email, endereco)
-/// - texto-resumo: resumo (ate 100 palavras, NBR 15437 4.5: o template não conta)
-/// - palavras-chave: palavras-chave (lista ou um texto só); saem separadas por
+/// - instituicao: instituicao principal (4.4)
+/// - local: cidade, estado e/ou pais (opcional, 4.4)
+/// - data: data de apresentacao ou elaboracao (opcional, 4.4)
+/// - contato: informacoes de contato (endereco postal e/ou eletronico, 4.4)
+/// - texto-resumo: resumo em paragrafo unico com ate 100 palavras (NBR 15437:2006 4.5,
+///   NBR 6028:2021); exige `palavras-chave`
+/// - palavras-chave: palavras-chave (lista ou um texto so); saem separadas por
 ///   "; " e finalizadas por ponto
 /// - num-colunas: numero de colunas para o conteudo (padrao: 3)
-/// - equilibrar-colunas: se true (padrão), reparte o conteúdo por igual entre as
-///   colunas; com false, a 1ª coluna enche até o fim da página (use `colbreak()`
+/// - equilibrar-colunas: se true (padrao), reparte o conteudo por igual entre as
+///   colunas; com false, a 1ª coluna enche ate o fim da pagina (use `colbreak()`
 ///   para escolher onde a coluna muda)
-/// - largura: largura do poster (padrao: 90cm; a NBR 15437 5.2 pede 60 a 90 cm)
-/// - altura: altura do poster (padrao: 120cm; a NBR 15437 5.2 pede 90 a 120 cm)
+/// - largura: largura do poster (padrao: 90cm; a NBR 15437:2006 5.2 recomenda de
+///   0,60 m a 0,90 m para poster impresso; em meio eletronico, 5.1, e livre)
+/// - altura: altura do poster (padrao: 120cm; a NBR 15437:2006 5.2 recomenda de
+///   0,90 m a 1,20 m para poster impresso; em meio eletronico, 5.1, e livre)
 /// - fonte: fonte a usar
-/// - tamanho-titulo: tamanho da fonte do titulo (padrao: 72pt)
-/// - tamanho-corpo: tamanho da fonte do corpo (padrao: 24pt). Afiliação, contato
-///   e referências nunca ficam abaixo de 20 pt (legível a 1 m, NBR 15437 5.3)
+/// - tamanho-titulo: tamanho da fonte do titulo (padrao: 72pt; >= tamanho-corpo)
+/// - tamanho-corpo: tamanho da fonte do corpo (padrao: 24pt; minimo 18pt). Afiliacao,
+///   contato e referencias nunca ficam abaixo de 20 pt (legivel a 1 m, NBR 15437 5.3)
 /// - fundo: cor de fundo (opcional)
-/// - cor-texto: cor do texto corrido (padrão: preto); com fundo escuro use um tom
-///   claro. A caixa do resumo e `poster-highlight` têm fundo claro e texto preto
+/// - cor-texto: cor do texto corrido (padrao: preto); com fundo escuro use um tom
+///   claro. A caixa do resumo e `poster-highlight` tem fundo claro e texto preto
 /// - cor-destaque: cor de destaque (opcional); `poster-section` e `poster-highlight`
 ///   a herdam
 #let poster(
@@ -300,6 +357,8 @@
   subtitulo: none,
   autores: (),
   instituicao: none,
+  local: none,
+  data: none,
   contato: none,
   texto-resumo: none,
   palavras-chave: (),
@@ -315,20 +374,17 @@
   cor-destaque: rgb("#003366"),
   body,
 ) = {
-  assert(
-    titulo != "" and titulo != none,
-    message: "poster(): informe o titulo (NBR 15437 4.1: o título é obrigatório)",
-  )
   let autores = _poster-lista(autores)
   let palavras-chave = _poster-lista(palavras-chave).flatten()
+  _poster-validar("poster", titulo, autores, largura, altura, tamanho-titulo, tamanho-corpo)
 
   show: _poster-base.with(
     titulo, autores, largura, altura, fundo, fonte, tamanho-corpo, cor-destaque, cor-texto,
   )
 
-  // Cabecalho do poster (titulo, autores, instituicao)
+  // Cabecalho do poster (titulo, autores, instituicao, local, data, contato)
   align(center, _poster-cabecalho(
-    titulo, subtitulo, autores, none, instituicao, none, contato,
+    titulo, subtitulo, autores, none, instituicao, none, local, data, contato,
     tamanho-corpo, tamanho-titulo, cor-destaque,
   ))
 
@@ -416,24 +472,25 @@
   v(0.5em)
 }
 
-/// Referencias para poster
-/// Formato compacto, sem notas de rodape; alinhadas à esquerda, sem recuo e sem
-/// justificar, com letra de pelo menos 20 pt
+/// Referencias para poster conforme NBR 15437:2006 4.7 e NBR 6023
+/// Alinhadas à esquerda, sem recuo e sem justificar, separadas por espaço em branco,
+/// com letra de pelo menos 20 pt (legível a 1 m, 5.3).
 #let poster-references(itens) = context {
   let corpo = text.size
   text(weight: "bold", size: 1.2em)[REFERÊNCIAS]
-  v(0.3em)
+  v(0.4em)
 
   set par(
     first-line-indent: 0pt,
     justify: false,
+    leading: 0.65em,
+    spacing: 1em,
   )
   set text(size: _poster-piso(0.8 * corpo), hyphenate: false)
 
   for item in itens {
     item
-    linebreak()
-    v(0.2em)
+    parbreak()
   }
 }
 
@@ -457,6 +514,8 @@
   orientador: none,
   instituicao: none,
   departamento: none,
+  local: none,
+  data: none,
   contato: none,
   texto-resumo: none,
   palavras-chave: (),
@@ -476,12 +535,9 @@
   altura-logo: 6cm,
   body,
 ) = {
-  assert(
-    titulo != "" and titulo != none,
-    message: "academic-poster(): informe o titulo (NBR 15437 4.1: o título é obrigatório)",
-  )
   let autores = _poster-lista(autores)
   let palavras-chave = _poster-lista(palavras-chave).flatten()
+  _poster-validar("academic-poster", titulo, autores, largura, altura, tamanho-titulo, tamanho-corpo)
 
   show: _poster-base.with(
     titulo, autores, largura, altura, fundo, fonte, tamanho-corpo, cor-destaque, cor-texto,
@@ -489,7 +545,7 @@
 
   // Cabecalho com logotipos
   let cabecalho = _poster-cabecalho(
-    titulo, subtitulo, autores, orientador, instituicao, departamento, contato,
+    titulo, subtitulo, autores, orientador, instituicao, departamento, local, data, contato,
     tamanho-corpo, tamanho-titulo, cor-destaque,
   )
   if logo == none and logo-direita == none {

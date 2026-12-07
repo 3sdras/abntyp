@@ -1366,6 +1366,108 @@ def test_nbr6021_periodico(tmpdir):
 
     print("  [OK] nbr6021_periodico.typ (anverso, frente-verso, capas, legendas, variantes e periodico-exemplo)")
 
+
+def test_nbr15437_poster(tmpdir):
+    """Testa ABNT NBR 15437:2006 (pôsteres técnicos e científicos): dimensões,
+    estrutura obrigatória/opcional, resumo <= 100 palavras (NBR 6028), legibilidade
+    a 1 m, variantes (A0, 60x90, eletrônico 16:9), validações e poster-exemplo."""
+    def check_legibility(page, label):
+        words = page.extract_words(extra_attrs=["size"])
+        # Ignora sobrescritos curtos de afiliação ("1", "2"); todo texto >= 19.5pt (piso 20pt)
+        non_sup = [w for w in words if not (w["text"].isdigit() and len(w["text"]) == 1 and w["size"] < 16.0)]
+        min_w = min(non_sup, key=lambda w: w["size"])
+        assert min_w["size"] >= 19.5, f"15437 5.3 ({label}): texto abaixo do piso de legibilidade (20pt): {min_w}"
+
+    # 1) Fixture completa (90 x 120 cm)
+    p_pdf = os.path.join(tmpdir, "nbr15437_poster.pdf")
+    compile_typ(os.path.join(TESTS_DIR, "nbr15437_poster.typ"), p_pdf)
+    with pdfplumber.open(p_pdf) as pdf:
+        assert len(pdf.pages) == 1, f"15437: pôster deve caber em 1 página, obteve {len(pdf.pages)}"
+        p = pdf.pages[0]
+        assert approx(cm(p.width), 90.0, 0.1) and approx(cm(p.height), 120.0, 0.1), \
+            f"15437 5.2: dimensões esperadas 90x120cm, obtidas {cm(p.width):.2f}x{cm(p.height):.2f}cm"
+        check_legibility(p, "fixture")
+
+        txt = p.extract_text() or ""
+        words = p.extract_words(extra_attrs=["size"])
+        # 4.1 + 4.2 + 4.3: título no topo, subtítulo abaixo, autores abaixo do título
+        y_tit = min(w["top"] for w in words if "NORMALIZAÇÃO" in w["text"])
+        y_aut = min(w["top"] for w in words if w["text"] == "Ana")
+        assert y_tit < y_aut, f"15437 4.1/4.3: título (y={y_tit}) deve ficar acima dos autores (y={y_aut})"
+        tit_w = [w for w in words if "NORMALIZAÇÃO" in w["text"]][0]
+        assert approx(tit_w["size"], 72.0, 0.2), f"15437 4.1: título deveria estar em 72pt, obteve {tit_w['size']}"
+        assert "CIENTÍFICOS:" in txt and "estudo conforme a ABNT NBR 15437" in txt, "15437 4.2: título: subtítulo"
+        assert "Orientadores: Prof. Dr. Carlos Souza, Profa. Dra. Helena Martins" in txt, \
+            f"15437 4.3 Nota: múltiplos orientadores ausentes:\n{txt}"
+        assert "Brasília, DF, Brasil — Outubro de 2026" in txt, "15437 4.4: local e data ausentes"
+        assert "Palavras-chave: pôster científico; normalização; ABNT NBR 15437." in txt, \
+            "15437 4.5: palavras-chave formatadas incorretamente"
+        assert "Tabela 1 – Avaliação de conformidade" in txt and "Fonte: Elaborado pelos autores (2026)" in txt, \
+            "15437 4.6: tabela com legenda no topo e Fonte embaixo"
+        assert "REFERÊNCIAS" in txt and "ABNT NBR 15437" in txt, "15437 4.7: referências ausentes"
+
+    # 2) Variantes: A0 (84,1x118,9cm), A1/mínimo 5.2 (60x90cm), eletrônico 16:9 (5.1), título com "?", autor-entidade (3.2)
+    variantes = [
+        ("a0", 84.1, 118.9, '#show: poster-a0.with(titulo: "Pôster A0?", subtitulo: "subtítulo sem dois-pontos", autores: "Instituto de Exemplo")\n= Seção\nConteúdo.'),
+        ("a1", 60.0, 90.0, '#show: poster-a1.with(titulo: "Pôster Mínimo", autores: "Autor Único")\n= Seção\nConteúdo.'),
+        ("eletronico", 96.0, 54.0, '#show: poster.with(titulo: "Pôster Eletrônico", autores: "Entidade Científica", largura: 96cm, altura: 54cm, num-colunas: 2)\n= Seção\nConteúdo em tela 16:9.'),
+    ]
+    for nome, w_cm, h_cm, code in variantes:
+        with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix=f"_tmp_15437_{nome}_", suffix=".typ", delete=False) as f:
+            f.write('#import "/lib.typ": *\n' + code + "\n")
+            src = f.name
+        out_pdf = os.path.join(tmpdir, f"nbr15437_{nome}.pdf")
+        try:
+            compile_typ(src, out_pdf)
+        finally:
+            os.unlink(src)
+        with pdfplumber.open(out_pdf) as pdf:
+            assert len(pdf.pages) == 1, f"15437 ({nome}): esperado 1 página, obteve {len(pdf.pages)}"
+            p = pdf.pages[0]
+            assert approx(cm(p.width), w_cm, 0.1) and approx(cm(p.height), h_cm, 0.1), \
+                f"15437 ({nome}): dimensões {cm(p.width):.2f}x{cm(p.height):.2f}cm != {w_cm}x{h_cm}cm"
+            check_legibility(p, nome)
+            if nome == "a0":
+                txt = p.extract_text() or ""
+                assert "A0?" in txt and "A0?:" not in txt, f"15437 4.2: não duplicar ':' após '?':\n{txt}"
+
+    # 3) Validações negativas
+    def _must_fail(body, expected_substr, label):
+        with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_15437_neg_", suffix=".typ", delete=False) as f:
+            f.write('#import "/lib.typ": *\n' + body)
+            src = f.name
+        try:
+            res = subprocess.run(["typst", "compile", "--root", ROOT, src, os.path.join(tmpdir, f"{label}.pdf")],
+                                 capture_output=True, text=True)
+        finally:
+            os.unlink(src)
+        assert res.returncode != 0 and expected_substr in res.stderr, \
+            f"15437 {label}: deveria falhar contendo '{expected_substr}', stderr:\n{res.stderr}"
+
+    _must_fail('#show: poster.with(titulo: "", autores: "A")\nTexto.\n', "título", "sem_titulo")
+    _must_fail('#show: poster.with(titulo: "   ", autores: "A")\nTexto.\n', "título", "titulo_espacos")
+    _must_fail('#show: poster.with(titulo: "T", autores: ())\nTexto.\n', "autor", "sem_autor")
+    _must_fail('#show: poster.with(titulo: "T", autores: "A", texto-resumo: [P1.\n\nP2.], palavras-chave: ("a",))\nTexto.\n', "parágrafo", "resumo_2_par")
+    resumo_101 = " ".join(["palavra"] * 101) + "."
+    _must_fail(f'#show: poster.with(titulo: "T", autores: "A", texto-resumo: [{resumo_101}], palavras-chave: ("a",))\nTexto.\n', "100 palavras", "resumo_101_palavras")
+    _must_fail('#show: poster.with(titulo: "T", autores: "A", texto-resumo: [Resumo curto.])\nTexto.\n', "palavras-chave", "resumo_sem_kw")
+    _must_fail('#show: poster.with(titulo: "T", autores: "A", tamanho-corpo: 12pt)\nTexto.\n', "18pt", "corpo_pequeno")
+    _must_fail('#show: poster.with(titulo: "T", autores: "A", tamanho-titulo: 20pt, tamanho-corpo: 24pt)\nTexto.\n', "tamanho-titulo", "titulo_menor_corpo")
+
+    # 4) Validação de examples/poster-exemplo.typ com pdfplumber
+    ex_pdf = os.path.join(tmpdir, "poster_exemplo.pdf")
+    compile_typ(os.path.join(ROOT, "examples", "poster-exemplo.typ"), ex_pdf)
+    with pdfplumber.open(ex_pdf) as pdf:
+        assert len(pdf.pages) == 1, f"poster-exemplo.typ deve caber em 1 página, obteve {len(pdf.pages)}"
+        p = pdf.pages[0]
+        assert approx(cm(p.width), 90.0, 0.1) and approx(cm(p.height), 120.0, 0.1), "poster-exemplo: 90x120cm"
+        check_legibility(p, "poster-exemplo")
+        txt = p.extract_text() or ""
+        assert "ANÁLISE DE SENTIMENTOS EM REDES SOCIAIS:" in txt and "Palavras-chave:" in txt and "REFERÊNCIAS" in txt, \
+            "poster-exemplo: elementos essenciais ausentes"
+
+    print("  [OK] nbr15437_poster.typ (dimensões, estrutura, resumo <=100p, legibilidade, variantes e poster-exemplo)")
+
 def test_examples(tmpdir):
     ex_dir = os.path.join(ROOT, "examples")
     for name in sorted(os.listdir(ex_dir)):
@@ -1389,6 +1491,7 @@ def main():
         test_nbr10719_relatorio(tmpdir)
         test_nbr6029_livro(tmpdir)
         test_nbr6021_periodico(tmpdir)
+        test_nbr15437_poster(tmpdir)
         test_examples(tmpdir)
     print("\nTodos os testes passaram.")
 
