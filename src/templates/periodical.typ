@@ -64,7 +64,10 @@
 #let _per-sem-moldura() = {
   let atual = here().page()
   let paginas(rotulo) = query(rotulo).map(m => m.location().page())
-  atual in paginas(<abnt-per-sem-moldura>) or (
+  // Da 3a capa em diante nada e numerado (5.6.2), mesmo que o conteudo da capa
+  // transborde para outra pagina
+  let capas = paginas(<abnt-per-terceira-capa>) + paginas(<abnt-per-quarta-capa>)
+  atual in paginas(<abnt-per-sem-moldura>) or (capas.len() > 0 and atual >= calc.min(..capas)) or (
     (atual + 1) in paginas(<abnt-per-ini>)
       and atual not in paginas(<abnt-per-fim>)
       and atual not in paginas(<abnt-per-ini>)
@@ -151,14 +154,15 @@
 }
 
 // Marca o inicio de um artigo ou secao (editorial, instrucoes para autores): serve ao
-// sumario (titulo, subtitulo, titulo-en, autores, pagina) e a legenda (intervalo de
+// sumario (titulo, subtitulo, titulo-en, titulos por idioma, autores, pagina) e a legenda (intervalo de
 // paginas da secao) e reinicia a numeracao das secoes, que recomeca a cada artigo
-#let _per-marca(titulo, subtitulo: none, titulo-en: none, autores: (), listar: true) = {
+#let _per-marca(titulo, subtitulo: none, titulo-en: none, titulos: (:), autores: (), listar: true) = {
   counter(heading).update(0)
   [#metadata((
     titulo: titulo,
     subtitulo: subtitulo,
     titulo-en: titulo-en,
+    titulos: titulos,
     autores: autores,
     listar: listar,
   )) <abnt-per-secao>]
@@ -664,15 +668,30 @@
   }
 }
 
+// Rotulo da 3a capa no sumario, por idioma (capas nao recebem numero, 5.6.2)
+#let _per-rotulos-terceira-capa = (
+  pt: "3ª capa",
+  en: "3rd cover",
+  es: "3.ª de cubierta",
+  fr: "3e de couverture",
+)
+
 /// Sumario do fasciculo
 /// Conforme NBR 6021:2015 4.3.3 e NBR 6027: uma entrada por artigo (titulo,
 /// subtitulo, autores e pagina inicial), mais editorial e instrucoes para autores;
 /// secoes internas dos artigos nao entram.
 /// Para versao do sumario em lingua estrangeira (4.3.3), chame logo apos o sumario
 /// principal com `periodical-toc(titulo: "CONTENTS", idioma: "en")`.
+///
+/// Titulo de cada entrada no sumario estrangeiro: `titulos.at(idioma)` da secao, se
+/// houver; senao `titulo-en` (so para `idioma: "en"`); senao o titulo original.
+/// Secoes impressas na 3a capa (instrucoes para autores, 4.5.2) aparecem com o rotulo
+/// `rotulo-terceira-capa` em vez de numero (5.6.2); `auto` escolhe pelo idioma
+/// (pt, en, es, fr; outros idiomas usam o ingles).
 #let periodical-toc(
   titulo: "SUMÁRIO",
   idioma: "pt",
+  rotulo-terceira-capa: auto,
 ) = {
   pagebreak(weak: true)
   if idioma == "pt" {
@@ -697,16 +716,20 @@
 
   context {
     set par(first-line-indent: 0pt, justify: false, leading: abnt-leading(1), spacing: abnt-leading(1))
-    let pags-c3 = query(<abnt-per-terceira-capa>).map(c => c.location().page())
+    let rotulo-c3 = if rotulo-terceira-capa != auto { rotulo-terceira-capa } else {
+      _per-rotulos-terceira-capa.at(idioma, default: _per-rotulos-terceira-capa.en)
+    }
     for m in query(<abnt-per-secao>).filter(m => m.value.listar) {
       let entrada = m.value
-      let pagina = if m.location().page() in pags-c3 {
-        if idioma != "pt" { "3rd cover" } else { "3ª capa" }
-      } else {
-        counter(page).at(m.location()).first()
-      }
+      // Depois do fim do miolo (marca gravada pela 3a capa) a secao esta na 3a capa,
+      // qualquer que seja a pagina em que comece
+      let na-capa = query(selector(<abnt-per-fim-miolo>).before(m.location())).len() > 0
+      let pagina = if na-capa { rotulo-c3 } else { counter(page).at(m.location()).first() }
       let autores = if entrada.autores.len() > 0 { entrada.autores.map(a => a.name).join("; ") } else { "" }
-      let texto-titulo = if idioma != "pt" and entrada.titulo-en != none {
+      let titulos = entrada.at("titulos", default: (:))
+      let texto-titulo = if idioma != "pt" and idioma in titulos {
+        titulos.at(idioma)
+      } else if idioma == "en" and entrada.titulo-en != none {
         entrada.titulo-en
       } else if entrada.subtitulo != none {
         [#entrada.titulo: #entrada.subtitulo]
@@ -729,6 +752,7 @@
 #let editorial(
   titulo: "EDITORIAL",
   titulo-en: "EDITORIAL",
+  titulos: (es: "EDITORIAL", fr: "ÉDITORIAL"),
   conteudo,
 ) = {
   pagebreak(weak: true)
@@ -739,7 +763,7 @@
       message: "editorial(): o editorial deve preceder os elementos textuais (NBR 6021:2015 4.3.4).",
     )
   }
-  _per-marca(titulo, titulo-en: titulo-en)
+  _per-marca(titulo, titulo-en: titulo-en, titulos: titulos)
   heading(level: 1, numbering: none, titulo)
   conteudo
 }
@@ -801,6 +825,7 @@
   titulo: "",
   subtitulo: none,
   titulo-en: none,
+  titulos: (:),
   autores: (),
   resumo: none,
   palavras-chave: (),
@@ -813,7 +838,7 @@
 ) = {
   pagebreak(weak: true)
   [#metadata(none) <abnt-per-artigo>]
-  _per-marca(titulo, subtitulo: subtitulo, titulo-en: titulo-en, autores: autores)
+  _per-marca(titulo, subtitulo: subtitulo, titulo-en: titulo-en, titulos: titulos, autores: autores)
   counter(math.equation).update(0)
 
   show: _regras-artigo
@@ -838,14 +863,25 @@
 
 /// Instrucoes editoriais para autores
 /// Conforme NBR 6021:2015 4.5.2 (ultima pagina numerada do fasciculo ou terceira capa)
+/// - titulos: titulo por idioma para os sumarios estrangeiros (ex.: `(es: "...")`)
 #let author-guidelines(
   titulo: "INSTRUÇÕES PARA AUTORES",
   titulo-en: "AUTHOR GUIDELINES",
+  titulos: (es: "INSTRUCCIONES PARA LOS AUTORES", fr: "INSTRUCTIONS AUX AUTEURS"),
   conteudo,
 ) = {
-  pagebreak(weak: true)
-  _per-marca(titulo, titulo-en: titulo-en)
+  // Dentro da 3a capa (4.5.2) as instrucoes seguem na propria capa, sem quebra de pagina
   context {
+    if query(selector(<abnt-per-terceira-capa>).before(here())).len() == 0 {
+      pagebreak(weak: true)
+    }
+  }
+  _per-marca(titulo, titulo-en: titulo-en, titulos: titulos)
+  context {
+    assert(
+      query(selector(<abnt-per-quarta-capa>).before(here())).len() == 0,
+      message: "author-guidelines(): as instruções editoriais para os autores devem ser impressas na última página numerada do fascículo ou na terceira capa, não na quarta capa (NBR 6021:2015 4.5.2).",
+    )
     let depois = query(selector(<abnt-per-secao>).after(here()))
     assert(
       depois.len() == 0,
@@ -894,6 +930,7 @@
       pagebreak(weak: true)
     }
   }
+  [#metadata(none) <abnt-per-quarta-capa>]
   _per-marca-sem-moldura()
   set par(first-line-indent: 0pt)
   conteudo

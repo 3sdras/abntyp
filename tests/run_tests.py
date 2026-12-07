@@ -1315,6 +1315,48 @@ def test_nbr6021_periodico(tmpdir):
         assert "p. 1-200," in ftr_text(pdf.pages[2]), \
             f"6021 5.7.1.1: verso da folha de rosto deve reutilizar paginas explícito (1-200): '{ftr_text(pdf.pages[2])}'"
 
+    # 3d) Sumários estrangeiros (4.3.3) com título por idioma e rótulo da 3ª capa por idioma;
+    #     instruções empurradas por conteúdo anterior na 3ª capa continuam na capa (5.6.2)
+    for modo, fv_flag in (("anverso", "false"), ("frente_verso", "true")):
+        id_src_txt = (
+            '#import "/lib.typ": *\n'
+            f'#show: periodical.with(titulo: "Revista ID", issn: "0317-8471", volume: 1, numero: 1, ano: 2026, local: "Brasília", frente-verso: {fv_flag})\n'
+            '#periodical-cover()\n'
+            '#periodical-title-page()\n'
+            '#periodical-toc()\n'
+            '#periodical-toc(titulo: "CONTENTS", idioma: "en")\n'
+            '#periodical-toc(titulo: "SUMARIO", idioma: "es")\n'
+            '#periodical-toc(titulo: "SOMMAIRE", idioma: "fr")\n'
+            '#periodical-article(titulo: "Artigo traduzido", titulo-en: "Translated paper", titulos: (es: "Artículo traducido"))[Texto um.]\n'
+            '#periodical-article(titulo: "Artigo só em português", titulo-en: "Portuguese only")[Texto dois.]\n'
+            '#periodical-third-cover[*OBJETIVOS* Divulgar pesquisas. #author-guidelines[Normas na capa.]]\n'
+            '#periodical-back-cover[Quarta.]\n'
+        )
+        with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix=f"_tmp_6021_idiomas_{modo}_", suffix=".typ", delete=False) as f:
+            f.write(id_src_txt)
+            id_src = f.name
+        id_pdf = os.path.join(tmpdir, f"nbr6021_idiomas_{modo}.pdf")
+        try:
+            compile_typ(id_src, id_pdf)
+        finally:
+            os.unlink(id_src)
+        with pdfplumber.open(id_pdf) as pdf:
+            def _toc(token):
+                return pdf.pages[find_page(pdf, token)].extract_text() or ""
+            pt, en, es, fr = _toc("SUMÁRIO"), _toc("CONTENTS"), _toc("SUMARIO"), _toc("SOMMAIRE")
+            assert "3ª capa" in pt and "INSTRUÇÕES PARA AUTORES" in pt, f"6021 ({modo}) sumário pt:\n{pt}"
+            assert "3rd cover" in en and "AUTHOR GUIDELINES" in en and "Translated paper" in en, f"6021 ({modo}) sumário en:\n{en}"
+            assert "3.ª de cubierta" in es and "INSTRUCCIONES PARA LOS AUTORES" in es, f"6021 ({modo}) sumário es:\n{es}"
+            assert "Artículo traducido" in es and "Artigo só em português" in es and "Portuguese only" not in es, \
+                f"6021 ({modo}) sumário es: título por idioma, senão o original (não o inglês):\n{es}"
+            assert "3e de couverture" in fr and "INSTRUCTIONS AUX AUTEURS" in fr, f"6021 ({modo}) sumário fr:\n{fr}"
+            c3_idx = find_page(pdf, "Normas na capa.")
+            assert "OBJETIVOS" in (pdf.pages[c3_idx].extract_text() or ""), \
+                f"6021 4.5.2 ({modo}): instruções dentro da 3ª capa devem seguir na própria capa, sem quebra de página"
+            for i in range(c3_idx, len(pdf.pages)):
+                assert hdr_words(pdf.pages[i]) == [] and ftr_text(pdf.pages[i]) == "", \
+                    f"6021 5.6.2 ({modo}): P{i+1} (3ª capa em diante) não deve ter número nem legenda"
+
     # 4) Validações negativas (ISSN inválido e volume/número em romanos)
     def _must_fail(body, expected_substr, label):
         with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_6021_neg_", suffix=".typ", delete=False) as f:
@@ -1337,6 +1379,13 @@ def test_nbr6021_periodico(tmpdir):
         '#periodical-toc(titulo: "CONTENTS", idioma: "en")\n'
         '#periodical-toc()\n',
         "língua estrangeira", "toc_en_antes_pt"
+    )
+    # 4.5.2: instruções para autores na 4ª capa
+    _must_fail(
+        '#show: periodical.with(titulo: "T", volume: 1, numero: 1)\n'
+        '#periodical-article(titulo: "A")[Texto.]\n'
+        '#periodical-back-cover[#author-guidelines[Normas.]]\n',
+        "quarta capa", "instrucoes_4a_capa"
     )
     # 4.3.4: editorial depois de artigo
     _must_fail(
