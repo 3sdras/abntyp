@@ -30,6 +30,10 @@
 //   sem depender da paridade lida da execucao anterior (que nao converge quando ha
 //   varios elementos em sequencia).
 #let _livro-marca-sem-moldura() = [#metadata(none) <abnt-livro-sem-moldura>]
+#let _livro-marca-sem-cabecalho() = [#metadata(none) <abnt-livro-sem-cabecalho>]
+#let _livro-sem-cabecalho() = {
+  here().page() in query(<abnt-livro-sem-cabecalho>).map(m => m.location().page())
+}
 #let _livro-sem-moldura() = {
   let atual = here().page()
   let paginas(rotulo) = query(rotulo).map(m => m.location().page())
@@ -253,7 +257,7 @@
     header: context {
       let primeira = _livro-primeira-pagina()
       let atual = here().page()
-      if cabecalho != none and primeira != none and atual >= primeira and not _livro-sem-moldura() {
+      if cabecalho != none and primeira != none and atual >= primeira and not _livro-sem-moldura() and not _livro-sem-cabecalho() {
         // Capitulo corrente: o ultimo titulo primario ate esta pagina; na pagina em que
         // ele abre nao se repete o titulo
         let capitulo = {
@@ -281,10 +285,12 @@
   show heading.where(level: 1): it => {
     if it.numbering != none { _abre-impar() }
     pagebreak(weak: true)
+    if reiniciar-notas and it.numbering != none {
+      counter(footnote).update(0)
+    }
     context v(1.5em + par.spacing, weak: true)
     let titulo = text(weight: "bold", size: 14pt, _abnt-titulo(it, caixa-alta: true))
-    if it.numbering == none { align(center, titulo) } else { titulo }
-    v(1.5em)
+    block(sticky: true, width: 100%, below: 1.5em, if it.numbering == none { align(center, titulo) } else { titulo })
   }
 
   // Parte (ver `parte()`): igual a do setup, mas a pagina em branco anterior (em
@@ -389,8 +395,9 @@
   v(2cm)
 }
 
-/// Folha de guarda (NBR 6029, 4.1.3: obrigatoria em capa dura)
-/// Uma pagina sem cabecalho nem numero, em branco ou com `conteudo`.
+/// Folha de guarda (NBR 6029:2023, 4.1.3: obrigatoria em capa dura; nao pode
+/// conter texto). Uma pagina sem cabecalho nem numero, em branco ou com elemento
+/// grafico em `conteudo`.
 #let book-guarda(conteudo: none) = {
   pagebreak(weak: true)
   _livro-marca-sem-moldura()
@@ -650,7 +657,11 @@
 
   // Copyright
   if ano-copyright != none or detentor-copyright != none {
-    [© #ano-copyright #detentor-copyright]
+    let partes-copy = (
+      if ano-copyright != none { [#ano-copyright] },
+      detentor-copyright,
+    ).filter(p => p != none)
+    [© #partes-copy.join([ ])]
     v(1em)
   }
 
@@ -745,7 +756,7 @@
       stroke: 0.5pt,
       inset: 6pt,
       align: left,
-      [*Folha*], [*Linha*], [*Onde se lê*], [*Leia-se*],
+      [*Página*], [*Linha*], [*Onde se lê*], [*Leia-se*],
       ..itens.map(i => (str(i.pagina), str(i.linha), i.errado, i.correto)).flatten(),
     )
   }
@@ -894,7 +905,8 @@
 }
 
 /// Prefacio ou apresentacao
-/// Conforme NBR 6029:2023 - pagina impar, sem indicativo de secao
+/// Conforme NBR 6029:2023 4.2.2.1: elemento textual (entra no sumario e exibe
+/// numero de pagina apos o sumario), pagina impar, sem indicativo de secao.
 /// Em novas edicoes: prefacio novo precede os anteriores
 #let book-preface(titulo: "PREFÁCIO", conteudo) = {
   _abre-impar()
@@ -932,13 +944,14 @@
 }
 
 /// Apendice
-/// Conforme NBR 6029:2023 - identificacao: termo + travessao + titulo
+/// Conforme NBR 6029:2023 4.2.3.4 - identificacao: termo + travessao + titulo
 /// Multiplos: letras maiusculas consecutivas (A, B, C...); `letra: none` para
-/// apendice unico ("APÊNDICE – TÍTULO")
+/// apendice unico ("APÊNDICE — TÍTULO")
 /// - rotulo: texto de um rotulo para citar com `@` ("Apêndice A"); como
 ///   `book-appendix(rotulo: "ap-a", ...)` e `@ap-a`
 #let book-appendix(letra: "A", titulo: "", rotulo: none, body) = {
-  let titulo-h = heading(level: 1, numbering: none, supplement: if letra != none { [Apêndice #letra] } else { [Apêndice] })[APÊNDICE #letra -- #titulo]
+  let texto-titulo = if letra != none { [APÊNDICE #letra --- #titulo] } else { [APÊNDICE --- #titulo] }
+  let titulo-h = heading(level: 1, numbering: none, supplement: if letra != none { [Apêndice #letra] } else { [Apêndice] }, texto-titulo)
   if rotulo != none { [#titulo-h#label(rotulo)] } else { titulo-h }
   // Subdivisoes sem numero: nao continuam a numeracao do ultimo capitulo
   set heading(numbering: none)
@@ -946,12 +959,13 @@
 }
 
 /// Anexo
-/// Conforme NBR 6029:2023 - identificacao: termo + travessao + titulo
+/// Conforme NBR 6029:2023 4.2.3.5 - identificacao: termo + travessao + titulo
 /// Multiplos: letras maiusculas consecutivas (A, B, C...); `letra: none` para
-/// anexo unico
+/// anexo unico ("ANEXO — TÍTULO")
 /// - rotulo: como em `book-appendix`
 #let book-annex(letra: "A", titulo: "", rotulo: none, body) = {
-  let titulo-h = heading(level: 1, numbering: none, supplement: if letra != none { [Anexo #letra] } else { [Anexo] })[ANEXO #letra -- #titulo]
+  let texto-titulo = if letra != none { [ANEXO #letra --- #titulo] } else { [ANEXO --- #titulo] }
+  let titulo-h = heading(level: 1, numbering: none, supplement: if letra != none { [Anexo #letra] } else { [Anexo] }, texto-titulo)
   if rotulo != none { [#titulo-h#label(rotulo)] } else { titulo-h }
   // Subdivisoes sem numero: nao continuam a numeracao do ultimo capitulo
   set heading(numbering: none)
@@ -1014,10 +1028,11 @@
 }
 
 /// Colofao
-/// Conforme NBR 6029:2023 - ultima folha do miolo
-/// Especificacoes graficas da publicacao
+/// Conforme NBR 6029:2023 4.2.3.7 - ultima folha do miolo
+/// Especificacoes graficas da publicacao (sem titulo corrente)
 #let book-colophon(conteudo) = {
   pagebreak(weak: true)
+  _livro-marca-sem-cabecalho()
   v(1fr)
   set text(size: 10pt)
   set par(first-line-indent: 0pt)

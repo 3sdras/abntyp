@@ -762,6 +762,175 @@ def test_nbr10719_relatorio(tmpdir):
 
     print("  [OK] nbr10719_relatorio.typ")
 
+def test_nbr6029_livro(tmpdir):
+    def footer_nums(page):
+        return [w for w in page.extract_words(extra_attrs=["size"]) if w["top"] > page.height - 50 and w["text"].isdigit()]
+
+    def find_page(pdf, token, exclude=None):
+        for i, p in enumerate(pdf.pages):
+            txt = p.extract_text() or ""
+            if token in txt and (exclude is None or exclude not in txt):
+                return i
+        raise AssertionError(f"6029: página com '{token}' não encontrada")
+
+    # --- 1. MODO ANVERSO ---
+    anv_pdf = os.path.join(tmpdir, "nbr6029_anverso.pdf")
+    compile_typ(os.path.join(TESTS_DIR, "nbr6029_livro.typ"), anv_pdf)
+
+    with pdfplumber.open(anv_pdf) as pdf:
+        full_text = "\n".join(p.extract_text() or "" for p in pdf.pages)
+        sum_idx = find_page(pdf, "SUMÁRIO")
+        pref_idx = find_page(pdf, "PREFÁCIO", exclude="SUMÁRIO")
+        cap1_idx = find_page(pdf, "1 FUNDAMENTOS", exclude="SUMÁRIO")
+        cap2_idx = find_page(pdf, "2 DESENVOLVIMENTO", exclude="SUMÁRIO")
+        col_idx = find_page(pdf, "Composto em Times New Roman")
+        back_idx = find_page(pdf, "Resumo da obra na quarta capa.")
+
+        # 5.1: capa e folhas iniciais até o Sumário (inclusive) sem número nem título corrente
+        for pi in range(sum_idx + 1):
+            assert footer_nums(pdf.pages[pi]) == [], f"6029 5.1 anverso p.{pi+1} não deve exibir número"
+            assert header_nums(pdf.pages[pi]) == [], f"6029 5.3 anverso p.{pi+1} não deve exibir título corrente"
+
+        # 4.2.2.1 + 5.1: Prefácio (após o Sumário) é elemento textual -> entra no sumário e exibe número
+        sum_txt = pdf.pages[sum_idx].extract_text() or ""
+        assert "PREFÁCIO" in sum_txt, "6029 4.2.2.1: PREFÁCIO (elemento textual) deve constar no sumário"
+        for proibido in ("ERRATA", "AGRADECIMENTOS", "LISTA DE ILUSTRAÇÕES", "LISTA DE TABELAS", "LISTA DE ABREVIATURAS", "LISTA DE SÍMBOLOS"):
+            assert proibido not in sum_txt, f"6029 / 6027 6.3: elemento pré-textual '{proibido}' não pode constar no sumário"
+
+        # Falsa folha de rosto inicia a contagem em 1 (capa P1 não conta) -> página lógica = idx físico
+        f_pref = footer_nums(pdf.pages[pref_idx])
+        assert len(f_pref) == 1 and int(f_pref[0]["text"]) == pref_idx, \
+            f"6029 5.1 anverso Prefácio num={f_pref} != {pref_idx}"
+        assert approx(f_pref[0]["size"], 10.0, 0.1), f"6029 5.1 num size={f_pref[0]['size']} != 10pt"
+        # Rodapé centralizado na mancha útil em anverso (left=3cm, right=2cm -> centro = 11.0cm), fora da mancha (>27.7cm)
+        x_center_anv = (f_pref[0]["x0"] + f_pref[0]["x1"]) / 2.0
+        assert approx(cm(x_center_anv), 11.0, 0.1), f"6029 5.1 anverso centro={cm(x_center_anv):.2f}cm != 11.0cm"
+        assert cm(f_pref[0]["top"]) > 27.7, f"6029 5.1 número deve ficar fora da mancha: top={cm(f_pref[0]['top']):.2f}cm"
+
+        # 5.3: título corrente ausente na abertura de capítulo e presente à direita na continuação
+        assert header_nums(pdf.pages[cap1_idx]) == [], "6029 5.3 anverso: abertura do capítulo não deve ter título corrente"
+        hdr_cont = header_nums(pdf.pages[cap1_idx + 1])
+        assert len(hdr_cont) >= 1 and "Fundamentos" in " ".join(w["text"] for w in hdr_cont), \
+            f"6029 5.3 anverso: continuação do Cap. 1 deveria ter título corrente: {hdr_cont}"
+        assert approx(hdr_cont[-1]["x1"], 538.6, 0.6), f"6029 5.3 anverso título corrente desalinhado à direita: {hdr_cont[-1]}"
+
+        # 4.2.1.3: errata com coluna "Página" (não "Folha")
+        err_txt = pdf.pages[find_page(pdf, "ERRATA")].extract_text() or ""
+        assert "Página" in err_txt and "Folha" not in err_txt, f"6029 4.2.1.3: errata deve usar 'Página' e não 'Folha':\n{err_txt}"
+
+        # 4.2.3.4 / 4.2.3.5: apêndice e anexo com travessão U+2014 e sem espaço duplo quando letra: none
+        for esperado in ("APÊNDICE A — DADOS COMPLEMENTARES", "APÊNDICE — APÊNDICE ÚNICO", "ANEXO A — DOCUMENTO EXTERNO", "ANEXO — ANEXO ÚNICO"):
+            assert esperado in full_text, f"6029 4.2.3.4/5: faltando '{esperado}'"
+        assert "APÊNDICE A –" not in full_text and "ANEXO A –" not in full_text, "6029 4.2.3.4/5: meia-risca encontrada em apêndice/anexo"
+        assert "APÊNDICE  —" not in full_text and "ANEXO  —" not in full_text, "6029 4.2.3.4/5: espaço duplo com letra: none"
+
+        # 5.7: equação (1) alinhada à direita e referência @eq-pit -> (1)
+        eq_w = next(w for w in pdf.pages[cap1_idx].extract_words() if w["text"] == "(1)" and w["top"] >= 75)
+        assert approx(eq_w["x1"], 538.6, 1.0), f"6029 5.7 equação (1) desalinhada: {eq_w}"
+        assert "equação (1)." in (pdf.pages[cap1_idx].extract_text() or ""), "6029 5.7: @eq-pit deveria renderizar '(1)'"
+
+        # 5.6: reiniciar-notas: true reinicia nota de rodapé para 1 no Cap. 2
+        cap2_fn = [l for l in lines_on_page(pdf.pages[cap2_idx]) if "Primeira nota do segundo capítulo" in l["text"]]
+        assert cap2_fn, "6029 5.6: nota do Cap. 2 não encontrada"
+        cap2_fn_num = [
+            w for w in pdf.pages[cap2_idx].extract_words(extra_attrs=["size"])
+            if abs(w["top"] - cap2_fn[0]["top"]) < 5.0 and w["x1"] <= cap2_fn[0]["x0"] + 1.0
+        ]
+        assert len(cap2_fn_num) == 1 and cap2_fn_num[0]["text"] == "1", \
+            f"6029 5.6: nota do Cap. 2 deveria reiniciar em 1: {cap2_fn_num}"
+
+        # 4.2.3.7 + 5.3: colofão sem título corrente (não herda ÍNDICE)
+        assert header_nums(pdf.pages[col_idx]) == [], f"6029 4.2.3.7/5.3: colofão não deve herdar título corrente: {header_nums(pdf.pages[col_idx])}"
+
+        # 4.1.2.3: quarta capa com ISBN, sem número nem título corrente
+        assert footer_nums(pdf.pages[back_idx]) == [] and header_nums(pdf.pages[back_idx]) == [], \
+            "6029 4.1.2.3: quarta capa não deve ter número nem cabeçalho"
+        assert "ISBN 978-65-00000-00-9" in (pdf.pages[back_idx].extract_text() or ""), "6029 4.1.2.3: ISBN ausente na quarta capa"
+
+    # --- 2. MODO FRENTE-VERSO ---
+    fv_src_txt = open(os.path.join(TESTS_DIR, "nbr6029_livro.typ")).read().replace(
+        "reiniciar-notas: true,",
+        "frente-verso: true,\n  reiniciar-notas: true,",
+    )
+    with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_6029_fv_", suffix=".typ", delete=False) as f:
+        f.write(fv_src_txt)
+        fv_src = f.name
+    fv_pdf = os.path.join(tmpdir, "nbr6029_frente_verso.pdf")
+    try:
+        compile_typ(fv_src, fv_pdf)
+    finally:
+        os.unlink(fv_src)
+
+    with pdfplumber.open(fv_pdf) as pdf:
+        # Capa em P1 (ímpar), P2 em branco sem moldura, falsa folha de rosto em P3 (ímpar)
+        assert (pdf.pages[1].extract_text() or "").strip() == "", "6029 FV: P2 (verso da capa) deve estar em branco"
+        assert find_page(pdf, "Série Normas Brasileiras") == 3, "6029 FV: verso da falsa folha de rosto deve ser P4 (par)"
+        assert find_page(pdf, "Revisão técnica: João Revisor") == 4, "6029 FV: folha de rosto deve ser P5 (ímpar)"
+        assert find_page(pdf, "Todos os direitos reservados.") == 5, "6029 FV: verso da folha de rosto deve ser P6 (par)"
+
+        # Elementos que DEVEM abrir em página física ímpar (1-indexed -> idx 0-indexed par)
+        obrigatorios_impar = [
+            ("Aos leitores atentos.", None, "4.2.1.4 Dedicatória"),
+            ("AGRADECIMENTOS", None, "4.2.1.5 Agradecimentos"),
+            ("A clareza é a cortesia do autor.", None, "4.2.1.6 Epígrafe"),
+            ("SUMÁRIO", None, "6027 4.1 b Sumário"),
+            ("PREFÁCIO", "SUMÁRIO", "4.2.2.1 Prefácio"),
+            ("1 FUNDAMENTOS", "SUMÁRIO", "4.2.2.2 Capítulo 1"),
+            ("2 DESENVOLVIMENTO", "SUMÁRIO", "4.2.2.2 Capítulo 2"),
+            ("POSFÁCIO", "SUMÁRIO", "4.2.3.1 Posfácio"),
+            ("GLOSSÁRIO", "SUMÁRIO", "4.2.3.3 Glossário"),
+        ]
+        for tok, excl, desc in obrigatorios_impar:
+            idx = find_page(pdf, tok, exclude=excl)
+            assert (idx + 1) % 2 == 1, f"6029 FV {desc} deveria abrir em página ímpar, abriu em P{idx+1}"
+
+        # Quarta capa em página física PAR, sem número nem cabeçalho
+        back_idx = find_page(pdf, "Resumo da obra na quarta capa.")
+        assert (back_idx + 1) % 2 == 0, f"6029 FV quarta capa deveria ser página par, caiu em P{back_idx+1}"
+        assert footer_nums(pdf.pages[back_idx]) == [] and header_nums(pdf.pages[back_idx]) == [], \
+            "6029 FV quarta capa não deve ter número nem cabeçalho"
+
+        # Todas as páginas em branco sem cabeçalho nem número
+        for i, p in enumerate(pdf.pages):
+            body_w = [w for w in p.extract_words() if 75 <= w["top"] <= p.height - 50]
+            if not body_w:
+                assert footer_nums(p) == [] and header_nums(p) == [], \
+                    f"6029 FV página em branco P{i+1} não pode ter cabeçalho nem número"
+
+        # Supressão até o Sumário (inclusive)
+        sum_idx = find_page(pdf, "SUMÁRIO")
+        for pi in range(sum_idx + 1):
+            assert footer_nums(pdf.pages[pi]) == [] and header_nums(pdf.pages[pi]) == [], \
+                f"6029 FV p.{pi+1} até o Sumário não pode ter número nem cabeçalho"
+
+        # Paridade e alinhamento espelhado no Cap. 1 (3 páginas: anverso ímpar, verso par, anverso ímpar)
+        cap1_idx = find_page(pdf, "1 FUNDAMENTOS", exclude="SUMÁRIO")
+        f_p1 = footer_nums(pdf.pages[cap1_idx])
+        f_p2 = footer_nums(pdf.pages[cap1_idx + 1])
+        f_p3 = footer_nums(pdf.pages[cap1_idx + 2])
+        n1, n2, n3 = int(f_p1[0]["text"]), int(f_p2[0]["text"]), int(f_p3[0]["text"])
+        assert n1 % 2 == 1 and n2 == n1 + 1 and n3 == n1 + 2, \
+            f"6029 FV numeração sequencial ímpar/par/ímpar quebrada: {n1}, {n2}, {n3}"
+        # Margens espelhadas (inside=3cm, outside=2cm): centro da mancha = 11.0cm (ímpar) e 10.0cm (par)
+        assert approx(cm((f_p1[0]["x0"] + f_p1[0]["x1"]) / 2.0), 11.0, 0.1), "6029 FV número ímpar fora do centro (11.0cm)"
+        assert approx(cm((f_p2[0]["x0"] + f_p2[0]["x1"]) / 2.0), 10.0, 0.1), "6029 FV número par fora do centro (10.0cm)"
+        assert approx(cm((f_p3[0]["x0"] + f_p3[0]["x1"]) / 2.0), 11.0, 0.1), "6029 FV próximo número ímpar fora do centro (11.0cm)"
+
+        # Título corrente espelhado (5.3): ausente na capitular (p1), à esquerda na par (p2, 2.0cm), à direita na ímpar (p3, 19.0cm)
+        assert header_nums(pdf.pages[cap1_idx]) == [], "6029 FV 5.3: página capitular não deve ter título corrente"
+        h_par = header_nums(pdf.pages[cap1_idx + 1])
+        h_imp = header_nums(pdf.pages[cap1_idx + 2])
+        assert "Manual" in " ".join(w["text"] for w in h_par) and approx(cm(h_par[0]["x0"]), 2.0, 0.05), \
+            f"6029 FV 5.3: título corrente par deve ficar à esquerda (2.0cm): {h_par}"
+        assert "Fundamentos" in " ".join(w["text"] for w in h_imp) and approx(h_imp[-1]["x1"], 538.6, 0.6), \
+            f"6029 FV 5.3: título corrente ímpar deve ficar à direita (19.0cm): {h_imp}"
+
+        # Colofão sem cabeçalho corrente também em frente-verso
+        col_idx = find_page(pdf, "Composto em Times New Roman")
+        assert header_nums(pdf.pages[col_idx]) == [], f"6029 FV colofão não deve ter título corrente: {header_nums(pdf.pages[col_idx])}"
+
+    print("  [OK] nbr6029_livro.typ (anverso e frente-verso)")
+
 def test_examples(tmpdir):
     ex_dir = os.path.join(ROOT, "examples")
     for name in sorted(os.listdir(ex_dir)):
@@ -783,6 +952,7 @@ def main():
         test_nbr6022_artigo(tmpdir)
         test_nbr15287_projeto(tmpdir)
         test_nbr10719_relatorio(tmpdir)
+        test_nbr6029_livro(tmpdir)
         test_examples(tmpdir)
     print("\nTodos os testes passaram.")
 
