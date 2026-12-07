@@ -255,9 +255,9 @@
     }
   }
 
-  // Ordinal romano posposto a nome proprio (NBR 6033 4.3.1 / 4.3.2: "Charles II", "Henry VIII"):
+  // Ordinal romano posposto a nome proprio (NBR 6033 4.3.1 / 4.3.2: "Charles II", "Henry VIII", "Pio X", "Carlos V", "Luís XV"):
   // marcado com \u{02}\u{02} para ordenar depois de datas (\u{02}\u{01}) e antes de epitetos/sobrenomes (\u{02}\u{03}).
-  result = result.replace(regex("(\p{Lu}\p{Ll}+)\s+(X{0,3}(?:IX|IV|V?I{1,3}))([,(]|$)"), m => {
+  result = result.replace(regex("(\p{Lu}\p{Ll}+)\s+(X{1,3}(?:IX|IV|V?I{0,3})|IX|IV|VI{0,3}|I{1,3})([,(]|$)"), m => {
     let rom = _romano-pequeno(m.captures.at(1), apenas-multi: false)
     let tail = if m.captures.at(2) != none { m.captures.at(2) } else { "" }
     if rom != none { m.captures.at(0) + "\u{02}\u{02}" + str(rom) + tail } else { m.text }
@@ -299,7 +299,7 @@
     .replace(regex("\s+[-–—]\s+"), "\u{03}")
     .replace(regex("\s*\("), "\u{04}")
     .replace(regex("\.\s+"), "\u{05}")
-    .replace(regex("[^\p{L}\p{N}\s\u{01}-\u{05}]"), " ")
+    .replace(regex("[^\p{L}\p{N}\s\u{01}-\u{05}]"), "")
     .replace(regex(" +"), " ")
     .trim()
 

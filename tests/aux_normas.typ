@@ -47,6 +47,23 @@
     ("Charles, 1928", "Charles II", "Charles, The Great"),
   )
   assert.eq(
+    sort-alphabetically(("Pio, Ana", "Pio XII", "Pio X", "Pio IX")),
+    ("Pio IX", "Pio X", "Pio XII", "Pio, Ana"),
+  )
+  assert.eq(
+    sort-alphabetically(("Carlos, Ana", "Carlos V", "Luís, João", "Luís XV")),
+    ("Carlos V", "Carlos, Ana", "Luís XV", "Luís, João"),
+  )
+  // 3.6.1 apóstrofo e símbolos internos são ignorados (não separam palavras)
+  assert.eq(
+    sort-alphabetically(("Davis", "D'Ávila", "Dalton")),
+    ("Dalton", "D'Ávila", "Davis"),
+  )
+  assert.eq(
+    sort-alphabetically(("Ocampo", "O'Brien", "Obama")),
+    ("Obama", "O'Brien", "Ocampo"),
+  )
+  assert.eq(
     sort-alphabetically(("Smith, Graham O.", "Smith, Graham, Solicitor", "Smith, Graham, 1942")),
     ("Smith, Graham, 1942", "Smith, Graham, Solicitor", "Smith, Graham O."),
   )
