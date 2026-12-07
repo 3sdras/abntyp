@@ -13,6 +13,9 @@
 // Dados do fasciculo, gravados por `periodical()`: a capa, a folha de rosto e a
 // legenda os usam quando o parametro nao e informado (como `dados()` no TCC)
 #let _per-meta = state("abnt-periodico", (:))
+// Intervalo explicito passado a `periodical-title-page(paginas: ...)` (5.7.1.1),
+// reaproveitado no rodape do verso da folha de rosto (5.7.1)
+#let _per-paginas-rosto = state("abnt-per-paginas-rosto", none)
 
 // Valor explicito ou, na falta, o do fasciculo (deve ser chamado dentro de `context`)
 #let _per-resolve(explicito, chave, padrao: none) = if explicito != none {
@@ -258,20 +261,29 @@
 
       let paginas = if _per-verso-rosto() {
         // Verso da folha de rosto: legenda do fasciculo como um todo (NBR 6021:2015 5.7.1 + 5.7.1.1)
-        let fim = _per-ultima-pagina()
-        if fim > pagina-inicial { str(pagina-inicial) + "-" + str(fim) } else { str(pagina-inicial) }
+        let pag-explicito = _per-paginas-rosto.get()
+        if pag-explicito != none {
+          pag-explicito
+        } else {
+          let fim = _per-ultima-pagina()
+          if fim > pagina-inicial { str(pagina-inicial) + "-" + str(fim) } else { str(pagina-inicial) }
+        }
       } else {
         // Intervalo de paginas do artigo ou secao corrente (5.7.1.2 e): da marca que
-        // comecou ate esta pagina ate a pagina anterior a da marca seguinte (a ultima
-        // vai ate a ultima pagina numerada do fasciculo, excluindo 3a/4a capas).
+        // comecou ate esta pagina ate a pagina anterior a da marca seguinte, sempre
+        // limitado a ultima pagina numerada do fasciculo (exclui 3a/4a capas e branco
+        // intermediario em frente-verso, 5.6.2).
         let atual = counter(page).get().first()
+        let ultima = _per-ultima-pagina()
         let inicios = query(<abnt-per-secao>).map(m => counter(page).at(m.location()).first())
         let ate-aqui = inicios.filter(n => n <= atual)
         if ate-aqui.len() > 0 {
           let inicio = ate-aqui.last()
           let seguintes = inicios.filter(n => n > atual)
-          let fim = if seguintes.len() > 0 { calc.max(inicio, seguintes.first() - 1) } else {
-            _per-ultima-pagina()
+          let fim = if seguintes.len() > 0 {
+            calc.min(ultima, calc.max(inicio, seguintes.first() - 1))
+          } else {
+            ultima
           }
           if fim > inicio { str(inicio) + "-" + str(fim) } else { str(inicio) }
         } else {
@@ -500,6 +512,7 @@
 
   // Sem cabecalho nem rodape: a legenda completa desta folha ja esta no corpo (5.7.1.1)
   _per-marca-sem-moldura()
+  if paginas != none { _per-paginas-rosto.update(paginas) }
 
   context {
     let titulo = _per-resolve(titulo, "titulo", padrao: "")
@@ -684,9 +697,14 @@
 
   context {
     set par(first-line-indent: 0pt, justify: false, leading: abnt-leading(1), spacing: abnt-leading(1))
+    let pags-c3 = query(<abnt-per-terceira-capa>).map(c => c.location().page())
     for m in query(<abnt-per-secao>).filter(m => m.value.listar) {
       let entrada = m.value
-      let pagina = counter(page).at(m.location()).first()
+      let pagina = if m.location().page() in pags-c3 {
+        if idioma != "pt" { "3rd cover" } else { "3ª capa" }
+      } else {
+        counter(page).at(m.location()).first()
+      }
       let autores = if entrada.autores.len() > 0 { entrada.autores.map(a => a.name).join("; ") } else { "" }
       let texto-titulo = if idioma != "pt" and entrada.titulo-en != none {
         entrada.titulo-en

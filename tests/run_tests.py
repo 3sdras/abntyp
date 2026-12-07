@@ -1256,6 +1256,65 @@ def test_nbr6021_periodico(tmpdir):
         assert (pdf.pages[art_idx + 1].extract_text() or "").strip() == "", "6021 FV: 3ª capa vazia deve ficar em branco"
         assert hdr_words(pdf.pages[art_idx + 1]) == [] and ftr_words(pdf.pages[art_idx + 1]) == [], "6021 FV: 3ª capa vazia sem moldura"
 
+    # 3c) Instruções para autores dentro da 3ª capa (4.5.2, 5.6.2) em anverso e frente-verso
+    #     + `periodical-title-page(paginas: "1-200")` refletido no verso (5.7.1.1)
+    for modo, fv_flag in (("anverso", "false"), ("frente_verso", "true")):
+        c3_src_txt = (
+            '#import "/lib.typ": *\n'
+            f'#show: periodical.with(titulo: "Revista C3", issn: "0317-8471", volume: 1, numero: 1, ano: 2026, local: "Brasília", frente-verso: {fv_flag})\n'
+            '#periodical-cover()\n'
+            '#periodical-title-page()\n'
+            '#periodical-title-page-verso(ano-copyright: 2026, detentor-copyright: "Editora")\n'
+            '#periodical-toc()\n'
+            '#editorial[Apresentação.]\n'
+            '#periodical-article(titulo: "Artigo Final", autores: ((name: "A. Autor"),))[\n'
+            '  = Seção\n'
+            '  Conteúdo do artigo final.\n'
+            ']\n'
+            '#periodical-third-cover[#author-guidelines[Normas na terceira capa.]]\n'
+        )
+        with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix=f"_tmp_6021_c3_{modo}_", suffix=".typ", delete=False) as f:
+            f.write(c3_src_txt)
+            c3_src = f.name
+        c3_pdf = os.path.join(tmpdir, f"nbr6021_c3_{modo}.pdf")
+        try:
+            compile_typ(c3_src, c3_pdf)
+        finally:
+            os.unlink(c3_src)
+        with pdfplumber.open(c3_pdf) as pdf:
+            toc_idx = find_page(pdf, "SUMÁRIO")
+            art_idx = find_page(pdf, "Conteúdo do artigo final.")
+            c3_idx = find_page(pdf, "Normas na terceira capa.")
+            toc_txt = pdf.pages[toc_idx].extract_text() or ""
+            assert "INSTRUÇÕES PARA AUTORES" in toc_txt and "3ª capa" in toc_txt, \
+                f"6021 5.6.2 ({modo}): sumário deve indicar '3ª capa' em vez de número de página:\n{toc_txt}"
+            assert "p. 5," in ftr_text(pdf.pages[art_idx]) and "p. 5-6," not in ftr_text(pdf.pages[art_idx]), \
+                f"6021 5.7.1.2 e ({modo}): legenda do último artigo não deve incluir página em branco/capa: '{ftr_text(pdf.pages[art_idx])}'"
+            assert hdr_words(pdf.pages[c3_idx]) == [] and ftr_words(pdf.pages[c3_idx]) == [], \
+                f"6021 5.6.2 ({modo}): 3ª capa com instruções não deve ter número nem legenda"
+
+    # paginas explícito na folha de rosto propagado ao rodapé do verso (5.7.1.1)
+    pg_src_txt = (
+        '#import "/lib.typ": *\n'
+        '#show: periodical.with(titulo: "Revista PG", issn: "0317-8471", volume: 1, numero: 1, ano: 2026, local: "Brasília")\n'
+        '#periodical-cover()\n'
+        '#periodical-title-page(paginas: "1-200")\n'
+        '#periodical-title-page-verso(ano-copyright: 2026, detentor-copyright: "Editora")\n'
+        '#periodical-article(titulo: "Artigo")[Texto.]\n'
+    )
+    with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_6021_pg_", suffix=".typ", delete=False) as f:
+        f.write(pg_src_txt)
+        pg_src = f.name
+    pg_pdf = os.path.join(tmpdir, "nbr6021_paginas_explicito.pdf")
+    try:
+        compile_typ(pg_src, pg_pdf)
+    finally:
+        os.unlink(pg_src)
+    with pdfplumber.open(pg_pdf) as pdf:
+        assert "p. 1-200," in (pdf.pages[1].extract_text() or ""), "6021 5.7.1.1: folha de rosto deve exibir p. 1-200"
+        assert "p. 1-200," in ftr_text(pdf.pages[2]), \
+            f"6021 5.7.1.1: verso da folha de rosto deve reutilizar paginas explícito (1-200): '{ftr_text(pdf.pages[2])}'"
+
     # 4) Validações negativas (ISSN inválido e volume/número em romanos)
     def _must_fail(body, expected_substr, label):
         with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_6021_neg_", suffix=".typ", delete=False) as f:
