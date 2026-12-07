@@ -1455,13 +1455,31 @@ def test_nbr15437_poster(tmpdir):
             "15437 4.6: tabela com legenda no topo e Fonte embaixo"
         assert "REFERÊNCIAS" in txt and "ABNT NBR 15437" in txt, "15437 4.7: referências ausentes"
 
-    # 2) Variantes: A0 (84,1x118,9cm), A1/mínimo 5.2 (60x90cm), eletrônico 16:9 (5.1), título com "?", autor-entidade (3.2)
+        # 4.7 + NBR 6023 6.3: referências com espaço simples (~23pt em 20pt) e linha em branco entre elas (~46pt)
+        ref_words = [w for w in words if w["text"] in ("ASSOCIAÇÃO", "técnicos", "INSTITUTO")]
+        # Linha 1 da ref 1 ("ASSOCIAÇÃO"), linha 2 da ref 1 ("técnicos" ou próxima linha na mesma coluna), linha 1 da ref 2 ("INSTITUTO")
+        x_ref = min(w["x0"] for w in words if w["text"] == "ASSOCIAÇÃO")
+        y_ref_start = min(w["top"] for w in words if w["text"] == "ASSOCIAÇÃO")
+        y_ref2_start = min(w["top"] for w in words if w["text"] == "INSTITUTO" and w["top"] > y_ref_start)
+        ref1_lines = sorted(set(
+            round(w["top"], 1) for w in words
+            if abs(w["x0"] - x_ref) < 200 and y_ref_start - 1 <= w["top"] < y_ref2_start - 1
+        ))
+        assert len(ref1_lines) >= 2, f"15437 4.7: esperadas >=2 linhas na 1ª referência: {ref1_lines}"
+        passo_intra = ref1_lines[1] - ref1_lines[0]
+        passo_inter = y_ref2_start - ref1_lines[-1]
+        assert approx(passo_intra, 23.0, 1.5), f"15437 4.7 / 6023 6.3: passo intra-referência esperado ~23pt (20pt simples), obtido {passo_intra:.2f}pt"
+        assert approx(passo_inter, 46.0, 2.0), f"15437 4.7 / 6023 6.3: passo entre referências esperado ~46pt (1 linha em branco), obtido {passo_inter:.2f}pt"
+
+    # 2) Variantes: A0, A1/mínimo 5.2, eletrônico 16:9 com corpo 12pt + tamanho-minimo 10pt (5.1/5.3),
+    #    título em content terminado em "?" (4.2), resumo com 80 palavras + 40 travessões (4.5), conteúdo visual (4.6)
+    resumo_travessoes = " ".join(["termo —"] * 40 + ["termo"] * 40) + "."
     variantes = [
-        ("a0", 84.1, 118.9, '#show: poster-a0.with(titulo: "Pôster A0?", subtitulo: "subtítulo sem dois-pontos", autores: "Instituto de Exemplo")\n= Seção\nConteúdo.'),
-        ("a1", 60.0, 90.0, '#show: poster-a1.with(titulo: "Pôster Mínimo", autores: "Autor Único")\n= Seção\nConteúdo.'),
-        ("eletronico", 96.0, 54.0, '#show: poster.with(titulo: "Pôster Eletrônico", autores: "Entidade Científica", largura: 96cm, altura: 54cm, num-colunas: 2)\n= Seção\nConteúdo em tela 16:9.'),
+        ("a0", 84.1, 118.9, True, '#show: poster-a0.with(titulo: [Pôster *A0*?], subtitulo: "subtítulo sem dois-pontos", autores: "Instituto de Exemplo")\n= Seção\nConteúdo.'),
+        ("a1", 60.0, 90.0, True, f'#show: poster-a1.with(titulo: "Pôster Mínimo", autores: "Autor Único", texto-resumo: [{resumo_travessoes}], palavras-chave: ("a",))\n#rect(width: 10cm, height: 5cm)'),
+        ("eletronico", 33.867, 19.05, False, '#show: poster.with(titulo: "Pôster Eletrônico", autores: "Entidade Científica", largura: 33.867cm, altura: 19.05cm, tamanho-titulo: 20pt, tamanho-corpo: 12pt, tamanho-minimo: 10pt, num-colunas: 2)\n= Seção\nConteúdo em tela 16:9.'),
     ]
-    for nome, w_cm, h_cm, code in variantes:
+    for nome, w_cm, h_cm, check_20pt, code in variantes:
         with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix=f"_tmp_15437_{nome}_", suffix=".typ", delete=False) as f:
             f.write('#import "/lib.typ": *\n' + code + "\n")
             src = f.name
@@ -1475,10 +1493,11 @@ def test_nbr15437_poster(tmpdir):
             p = pdf.pages[0]
             assert approx(cm(p.width), w_cm, 0.1) and approx(cm(p.height), h_cm, 0.1), \
                 f"15437 ({nome}): dimensões {cm(p.width):.2f}x{cm(p.height):.2f}cm != {w_cm}x{h_cm}cm"
-            check_legibility(p, nome)
+            if check_20pt:
+                check_legibility(p, nome)
             if nome == "a0":
                 txt = p.extract_text() or ""
-                assert "A0?" in txt and "A0?:" not in txt, f"15437 4.2: não duplicar ':' após '?':\n{txt}"
+                assert "A0?" in txt and "A0?:" not in txt, f"15437 4.2: não duplicar ':' após '?' em content:\n{txt}"
 
     # 3) Validações negativas
     def _must_fail(body, expected_substr, label):
@@ -1496,12 +1515,15 @@ def test_nbr15437_poster(tmpdir):
     _must_fail('#show: poster.with(titulo: "", autores: "A")\nTexto.\n', "título", "sem_titulo")
     _must_fail('#show: poster.with(titulo: "   ", autores: "A")\nTexto.\n', "título", "titulo_espacos")
     _must_fail('#show: poster.with(titulo: "T", autores: ())\nTexto.\n', "autor", "sem_autor")
+    _must_fail('#show: poster.with(titulo: "T", autores: ("",))\nTexto.\n', "nome não vazio", "autor_vazio_str")
+    _must_fail('#show: poster.with(titulo: "T", autores: ((name: "  "),))\nTexto.\n', "nome não vazio", "autor_vazio_dict")
+    _must_fail('#show: poster.with(titulo: "T", autores: "A")\n', "conteúdo", "conteudo_vazio")
     _must_fail('#show: poster.with(titulo: "T", autores: "A", texto-resumo: [P1.\n\nP2.], palavras-chave: ("a",))\nTexto.\n', "parágrafo", "resumo_2_par")
     resumo_101 = " ".join(["palavra"] * 101) + "."
     _must_fail(f'#show: poster.with(titulo: "T", autores: "A", texto-resumo: [{resumo_101}], palavras-chave: ("a",))\nTexto.\n', "100 palavras", "resumo_101_palavras")
+    resumo_negrito_102 = " ".join(["*palavra* texto"] * 51) + "."
+    _must_fail(f'#show: poster.with(titulo: "T", autores: "A", texto-resumo: [{resumo_negrito_102}], palavras-chave: ("a",))\nTexto.\n', "100 palavras", "resumo_negrito_102")
     _must_fail('#show: poster.with(titulo: "T", autores: "A", texto-resumo: [Resumo curto.])\nTexto.\n', "palavras-chave", "resumo_sem_kw")
-    _must_fail('#show: poster.with(titulo: "T", autores: "A", tamanho-corpo: 12pt)\nTexto.\n', "18pt", "corpo_pequeno")
-    _must_fail('#show: poster.with(titulo: "T", autores: "A", tamanho-titulo: 20pt, tamanho-corpo: 24pt)\nTexto.\n', "tamanho-titulo", "titulo_menor_corpo")
 
     # 4) Validação de examples/poster-exemplo.typ com pdfplumber
     ex_pdf = os.path.join(tmpdir, "poster_exemplo.pdf")

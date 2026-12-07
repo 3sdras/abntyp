@@ -17,17 +17,19 @@
 // - 5.3 Projeto grafico de responsabilidade do autor; legivel a pelo menos 1 m de distancia
 
 #import "../elements/abstract.typ": _formatar-palavras-chave, _texto-plano, _exigir-paragrafo-unico
+#import "../core/spacing.typ": abnt-leading, abnt-top-edge, abnt-bottom-edge
 
 // ---------------------------------------------------------------------------
 // Apoio interno
 // ---------------------------------------------------------------------------
 
-// Cor de destaque do pôster: `poster()` e `academic-poster()` gravam aqui e
-// `poster-section` e `poster-highlight` a usam quando não recebem `cor-destaque`.
+// Cor de destaque e tamanho minimo do poster: `poster()` e `academic-poster()` gravam
+// aqui e `poster-section`, `poster-highlight`, `poster-figure` e `poster-references` os usam.
 #let _poster-cor = state("abnt-poster-cor", rgb("#003366"))
+#let _poster-tam-min = state("abnt-poster-tam-min", 20pt)
 
-// Menor tamanho de letra do pôster (texto secundário: afiliação, contato, referências)
-#let _poster-piso(tamanho) = calc.max(20pt, tamanho)
+// Menor tamanho de letra do poster (texto secundario: afiliacao, contato, referencias)
+#let _poster-piso(tamanho, minimo: 20pt) = calc.max(minimo, tamanho)
 
 // `none` -> (); lista -> ela mesma; valor único (string, dicionário) -> lista de um item
 #let _poster-lista(x) = if x == none { () } else if type(x) == array { x } else { (x,) }
@@ -51,9 +53,24 @@
   if luz > 0.6 { black } else { white }
 }
 
-// Valida titulo, autores, dimensoes positivas e legibilidade (NBR 15437:2006 4.1, 4.3, 5.2, 5.3)
-#let _poster-validar(funcao, titulo, autores, largura, altura, tamanho-titulo, tamanho-corpo) = {
-  let titulo-ok = if titulo == none { false } else if type(titulo) == str { titulo.trim() != "" } else { true }
+// Verifica se o conteudo do poster esta vazio ou contem apenas espacos/quebras (4.6)
+#let _poster-conteudo-vazio(x) = {
+  if x == none { true }
+  else if type(x) == str { x.trim() == "" }
+  else if type(x) == content {
+    let f = x.func()
+    if f in ([ ].func(), linebreak, parbreak) { true }
+    else if x.has("text") { x.text.trim() == "" }
+    else if x.has("children") { x.children.all(_poster-conteudo-vazio) }
+    else { false }
+  } else { false }
+}
+
+// Valida elementos obrigatorios e dimensoes positivas (NBR 15437:2006 4.1, 4.3, 4.6).
+// Nota: a secao 5.3 exige legibilidade a 1 m mas nao fixa tamanho minimo em pontos,
+// portanto o template nao impoe limite arbitrario a `tamanho-corpo` / `tamanho-titulo`.
+#let _poster-validar(funcao, titulo, autores, largura, altura, body) = {
+  let titulo-ok = titulo != none and _texto-plano(titulo).trim() != ""
   assert(
     titulo-ok,
     message: funcao + "(): informe o titulo (NBR 15437:2006 4.1: o título é obrigatório).",
@@ -62,17 +79,21 @@
     autores.len() > 0,
     message: funcao + "(): informe ao menos um autor, pessoal ou entidade (NBR 15437:2006 4.3: o autor é obrigatório).",
   )
+  for a in autores {
+    let nome = _poster-nome(a)
+    let nome-ok = nome != none and _texto-plano(nome).trim() != ""
+    assert(
+      nome-ok,
+      message: funcao + "(): todo autor deve ter nome não vazio (NBR 15437:2006 4.3).",
+    )
+  }
+  assert(
+    not _poster-conteudo-vazio(body),
+    message: funcao + "(): o conteúdo do pôster é obrigatório (NBR 15437:2006 4.6).",
+  )
   assert(
     largura > 0cm and altura > 0cm,
     message: funcao + "(): largura e altura devem ser positivas.",
-  )
-  assert(
-    tamanho-corpo >= 18pt,
-    message: funcao + "(): tamanho-corpo deve ser >= 18pt para legibilidade a 1 m de distância (NBR 15437:2006 5.3).",
-  )
-  assert(
-    tamanho-titulo >= tamanho-corpo,
-    message: funcao + "(): tamanho-titulo deve ser maior ou igual a tamanho-corpo (NBR 15437:2006 4.1, 5.3).",
   )
 }
 
@@ -86,6 +107,7 @@
   fundo,
   fonte,
   tamanho-corpo,
+  tamanho-minimo,
   cor-destaque,
   cor-texto,
   body,
@@ -146,6 +168,7 @@
   }
 
   _poster-cor.update(cor-destaque)
+  _poster-tam-min.update(tamanho-minimo)
 
   body
 }
@@ -155,7 +178,7 @@
 // tipograficamente ou separado por dois pontos)
 #let _poster-titulo(titulo, subtitulo, tamanho, cor) = {
   let sep = if subtitulo == none { none }
-    else if type(titulo) == str and titulo.trim().ends-with(regex("[:?!.]")) { none }
+    else if _texto-plano(titulo).trim().ends-with(regex("[:?!.]")) { none }
     else { ":" }
   text(weight: "bold", size: tamanho, fill: cor)[#upper(titulo)#sep]
   if subtitulo != none {
@@ -210,6 +233,7 @@
   contato,
   tamanho-corpo,
   tamanho-titulo,
+  tamanho-minimo,
   cor-destaque,
 ) = {
   set par(justify: false)
@@ -219,7 +243,7 @@
 
   v(1cm)
 
-  _poster-autores(autores, tamanho-corpo * 1.3, _poster-piso(tamanho-corpo * 0.9))
+  _poster-autores(autores, tamanho-corpo * 1.3, _poster-piso(tamanho-corpo * 0.9, minimo: tamanho-minimo))
 
   let orientadores = _poster-lista(orientador)
   if orientadores.len() > 0 {
@@ -235,18 +259,18 @@
 
   if departamento != none {
     linebreak()
-    text(size: _poster-piso(tamanho-corpo * 0.9), departamento)
+    text(size: _poster-piso(tamanho-corpo * 0.9, minimo: tamanho-minimo), departamento)
   }
 
   let local-data = (local, data).filter(x => x != none)
   if local-data.len() > 0 {
     linebreak()
-    text(size: _poster-piso(tamanho-corpo * 0.85), local-data.join(" — "))
+    text(size: _poster-piso(tamanho-corpo * 0.85, minimo: tamanho-minimo), local-data.join(" — "))
   }
 
   if contato != none {
     linebreak()
-    text(size: _poster-piso(tamanho-corpo * 0.8), contato)
+    text(size: _poster-piso(tamanho-corpo * 0.8, minimo: tamanho-minimo), contato)
   }
 }
 
@@ -257,7 +281,9 @@
   if texto-resumo != none {
     _exigir-paragrafo-unico(texto-resumo, funcao: "poster (resumo)")
     let plano = _texto-plano(texto-resumo).trim()
-    let n-palavras = if plano == "" { 0 } else { plano.split(regex("\s+")).filter(w => w != "").len() }
+    let n-palavras = if plano == "" { 0 } else {
+      plano.split(regex("\s+")).filter(w => w.match(regex("[\p{L}\p{N}]")) != none).len()
+    }
     assert(
       n-palavras <= 100,
       message: "poster(): o resumo deve ter até 100 palavras (NBR 15437:2006 4.5; encontradas " + str(n-palavras) + ").",
@@ -344,9 +370,11 @@
 /// - altura: altura do poster (padrao: 120cm; a NBR 15437:2006 5.2 recomenda de
 ///   0,90 m a 1,20 m para poster impresso; em meio eletronico, 5.1, e livre)
 /// - fonte: fonte a usar
-/// - tamanho-titulo: tamanho da fonte do titulo (padrao: 72pt; >= tamanho-corpo)
-/// - tamanho-corpo: tamanho da fonte do corpo (padrao: 24pt; minimo 18pt). Afiliacao,
-///   contato e referencias nunca ficam abaixo de 20 pt (legivel a 1 m, NBR 15437 5.3)
+/// - tamanho-titulo: tamanho da fonte do titulo (padrao: 72pt)
+/// - tamanho-corpo: tamanho da fonte do corpo (padrao: 24pt; para poster impresso,
+///   recomenda-se >= 20pt para legibilidade a 1 m, NBR 15437:2006 5.3)
+/// - tamanho-minimo: piso para textos secundarios — afiliacao, contato, fonte e
+///   referencias (padrao: 20pt; reduza em posteres eletronicos de tela menor)
 /// - fundo: cor de fundo (opcional)
 /// - cor-texto: cor do texto corrido (padrao: preto); com fundo escuro use um tom
 ///   claro. A caixa do resumo e `poster-highlight` tem fundo claro e texto preto
@@ -369,6 +397,7 @@
   fonte: "Arial",
   tamanho-titulo: 72pt,
   tamanho-corpo: 24pt,
+  tamanho-minimo: 20pt,
   fundo: white,
   cor-texto: black,
   cor-destaque: rgb("#003366"),
@@ -376,16 +405,16 @@
 ) = {
   let autores = _poster-lista(autores)
   let palavras-chave = _poster-lista(palavras-chave).flatten()
-  _poster-validar("poster", titulo, autores, largura, altura, tamanho-titulo, tamanho-corpo)
+  _poster-validar("poster", titulo, autores, largura, altura, body)
 
   show: _poster-base.with(
-    titulo, autores, largura, altura, fundo, fonte, tamanho-corpo, cor-destaque, cor-texto,
+    titulo, autores, largura, altura, fundo, fonte, tamanho-corpo, tamanho-minimo, cor-destaque, cor-texto,
   )
 
   // Cabecalho do poster (titulo, autores, instituicao, local, data, contato)
   align(center, _poster-cabecalho(
     titulo, subtitulo, autores, none, instituicao, none, local, data, contato,
-    tamanho-corpo, tamanho-titulo, cor-destaque,
+    tamanho-corpo, tamanho-titulo, tamanho-minimo, cor-destaque,
   ))
 
   v(1cm)
@@ -467,26 +496,32 @@
 ) = {
   figure(body, caption: legenda)
   if origem != none {
-    context align(left, text(size: _poster-piso(0.8 * text.size))[Fonte: #origem])
+    context align(left, text(size: _poster-piso(0.8 * text.size, minimo: _poster-tam-min.get()))[Fonte: #origem])
   }
   v(0.5em)
 }
 
-/// Referencias para poster conforme NBR 15437:2006 4.7 e NBR 6023
-/// Alinhadas à esquerda, sem recuo e sem justificar, separadas por espaço em branco,
-/// com letra de pelo menos 20 pt (legível a 1 m, 5.3).
+/// Referencias para poster conforme NBR 15437:2006 4.7 e NBR 6023 6.3
+/// Alinhadas à esquerda, espaço simples, sem recuo e sem justificar, separadas
+/// entre si por uma linha em branco de espaço simples, respeitando `tamanho-minimo`.
 #let poster-references(itens) = context {
   let corpo = text.size
+  let tam-ref = _poster-piso(0.8 * corpo, minimo: _poster-tam-min.get())
   text(weight: "bold", size: 1.2em)[REFERÊNCIAS]
   v(0.4em)
 
+  set text(
+    size: tam-ref,
+    hyphenate: false,
+    top-edge: abnt-top-edge,
+    bottom-edge: abnt-bottom-edge,
+  )
   set par(
     first-line-indent: 0pt,
     justify: false,
-    leading: 0.65em,
-    spacing: 1em,
+    leading: abnt-leading(1),
+    spacing: abnt-leading(2),
   )
-  set text(size: _poster-piso(0.8 * corpo), hyphenate: false)
 
   for item in itens {
     item
@@ -526,6 +561,7 @@
   fonte: "Arial",
   tamanho-titulo: 72pt,
   tamanho-corpo: 24pt,
+  tamanho-minimo: 20pt,
   fundo: white,
   cor-texto: black,
   cor-destaque: rgb("#003366"),
@@ -537,16 +573,16 @@
 ) = {
   let autores = _poster-lista(autores)
   let palavras-chave = _poster-lista(palavras-chave).flatten()
-  _poster-validar("academic-poster", titulo, autores, largura, altura, tamanho-titulo, tamanho-corpo)
+  _poster-validar("academic-poster", titulo, autores, largura, altura, body)
 
   show: _poster-base.with(
-    titulo, autores, largura, altura, fundo, fonte, tamanho-corpo, cor-destaque, cor-texto,
+    titulo, autores, largura, altura, fundo, fonte, tamanho-corpo, tamanho-minimo, cor-destaque, cor-texto,
   )
 
   // Cabecalho com logotipos
   let cabecalho = _poster-cabecalho(
     titulo, subtitulo, autores, orientador, instituicao, departamento, local, data, contato,
-    tamanho-corpo, tamanho-titulo, cor-destaque,
+    tamanho-corpo, tamanho-titulo, tamanho-minimo, cor-destaque,
   )
   if logo == none and logo-direita == none {
     align(center, cabecalho)

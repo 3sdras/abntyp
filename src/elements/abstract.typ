@@ -4,14 +4,17 @@
 #import "../core/spacing.typ": abnt-leading, abnt-top-edge, abnt-bottom-edge
 #import "../core/page.typ": abre-anverso, abnt-fator-titulo
 
-// Extrai texto plano de string ou content (ex.: [_Aedes aegypti_.]) para inspecionar pontuação final.
-// Ignora `footnote` para que pontuação dentro de nota não suprima o ponto final das palavras-chave.
+// Extrai texto plano de string ou content (ex.: [_Aedes aegypti_.]) preservando espaços
+// e quebras de linha entre trechos formatados. Ignora `footnote` para que pontuação
+// dentro de nota não suprima o ponto final das palavras-chave nem infle contagem de palavras.
 #let _texto-plano(x) = {
   if type(x) == str { x }
   else if type(x) == content {
     if x.func() == footnote { "" }
+    else if x.func() in ([ ].func(), linebreak, parbreak) { " " }
     else if x.has("text") { x.text }
     else if x.has("body") { _texto-plano(x.body) }
+    else if x.has("child") { _texto-plano(x.child) }
     else if x.has("children") { x.children.map(_texto-plano).join() }
     else { "" }
   } else { "" }
