@@ -950,9 +950,19 @@ def test_nbr6029_livro(tmpdir):
         assert res.returncode != 0 and expected_substr in res.stderr, \
             f"6029 {label}: deveria falhar contendo '{expected_substr}', stderr:\n{res.stderr}"
 
-    # 4.2.1.2.1 e: volume em algarismos romanos deve falhar
+    # 4.2.1.2.1 e: volume em algarismos romanos deve falhar (qualquer designação); falso positivo "mil" deve passar
     _must_fail('#show: livro.with(titulo: "T", volume: "III")\n#book-title-page()\n', "arábicos", "vol_romano")
     _must_fail('#show: livro.with(titulo: "T", volume: "Tomo IV")\n#book-title-page()\n', "arábicos", "tomo_romano")
+    _must_fail('#show: livro.with(titulo: "T", volume: "Livro II")\n#book-title-page()\n', "arábicos", "livro_romano")
+    _must_fail('#show: livro.with(titulo: "T", volume: "Fascículo III")\n#book-title-page()\n', "arábicos", "fasciculo_romano")
+    _must_fail('#show: livro.with(titulo: "T", volume: "Volume 2, parte I")\n#book-title-page()\n', "arábicos", "parte_romano")
+    with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_6029_mil_", suffix=".typ", delete=False) as f:
+        f.write('#import "/lib.typ": *\n#show: livro.with(titulo: "T", volume: "mil")\n#book-title-page()\n')
+        mil_src = f.name
+    try:
+        compile_typ(mil_src, os.path.join(tmpdir, "vol_mil.pdf"))
+    finally:
+        os.unlink(mil_src)
 
     # 4.2.1.2.2 f: ficha catalográfica sem bibliotecario (CRB) deve falhar
     _must_fail('#show: livro.with(titulo: "T")\n#book-title-page()\n#book-title-page-verso(ficha-catalografica: [CIP.])\n', "CRB", "ficha_sem_crb")
