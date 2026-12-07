@@ -1015,6 +1015,212 @@ def test_nbr6029_livro(tmpdir):
 
     print("  [OK] nbr6029_livro.typ (anverso, frente-verso, 3ª capa, validações e epígrafe longa)")
 
+
+def test_nbr6021_periodico(tmpdir):
+    """Testa ABNT NBR 6021:2015 (publicação periódica): anverso, frente-verso,
+    capas sem paginação, folha de rosto/verso, legenda bibliográfica (abreviada,
+    compacta, anual, diária, suplemento), sumário bilíngue, validações e exemplo."""
+    def find_page(pdf, token):
+        for i, p in enumerate(pdf.pages):
+            if token in (p.extract_text() or ""):
+                return i
+        raise AssertionError(f"6021: página com '{token}' não encontrada")
+
+    def hdr_words(page):
+        return [w for w in page.extract_words(extra_attrs=["size"]) if w["top"] < 70]
+
+    def ftr_words(page):
+        return [w for w in page.extract_words(extra_attrs=["size"]) if w["top"] > 780]
+
+    def ftr_text(page):
+        return " ".join(w["text"] for w in ftr_words(page))
+
+    # 1) Anverso completo (com 1ª, 2ª, 3ª e 4ª capas, pagina-inicial: 101)
+    anv_pdf = os.path.join(tmpdir, "nbr6021_anverso.pdf")
+    compile_typ(os.path.join(TESTS_DIR, "nbr6021_periodico.typ"), anv_pdf)
+    with pdfplumber.open(anv_pdf) as pdf:
+        # 1ª capa (P1), 2ª capa (P2), folha de rosto (P3=101), verso (P4=102),
+        # sumário PT (P5=103), sumário EN (P6=104), editorial (P7=105),
+        # art1 (P8-P9=106-107), art2 (P10-P11=108-109), instruções (P12=110),
+        # 3ª capa (P13), 4ª capa (P14) -> 14 páginas físicas
+        assert len(pdf.pages) == 14, f"6021 anverso esperadas 14 páginas, obtidas {len(pdf.pages)}"
+
+        # 4.1.1 a: ISSN no canto superior direito da 1ª capa
+        p1_words = pdf.pages[0].extract_words(extra_attrs=["size"])
+        issn_w = [w for w in p1_words if "2965-0003" in w["text"]]
+        assert issn_w and cm(issn_w[0]["x1"]) > 17.5 and cm(issn_w[0]["top"]) < 4.5, \
+            f"6021 4.1.1 a: ISSN da 1ª capa deve ficar no canto superior direito: {issn_w}"
+        p1_txt = pdf.pages[0].extract_text() or ""
+        assert "v. 4" in p1_txt and "n. 2/3" in p1_txt and "maio/agosto 2026" in p1_txt, \
+            f"6021 4.1.1 c/d / 5.5.1.1: volume, número e meses por extenso na capa:\n{p1_txt}"
+        assert "Instituto Brasileiro de Exemplo" in p1_txt, "6021 4.1.1 e: instituição ausente na capa"
+
+        # 5.6.2: 1ª, 2ª, 3ª e 4ª capas + folha de rosto + verso sem cabeçalho nem rodapé
+        for pi in (0, 1, 2, 3, 12, 13):
+            assert hdr_words(pdf.pages[pi]) == [], f"6021 5.6.2: P{pi+1} não deve ter número no cabeçalho: {hdr_words(pdf.pages[pi])}"
+            assert ftr_words(pdf.pages[pi]) == [], f"6021: P{pi+1} não deve ter legenda no rodapé: {ftr_words(pdf.pages[pi])}"
+
+        # 4.3.1.1 + 5.7.1.1: folha de rosto (P3) com título, subtítulo, ISSN acima da legenda completa (101-110, excluindo capas!)
+        p3_txt = pdf.pages[2].extract_text() or ""
+        assert "REVISTA BRASILEIRA DE NORMAS" in p3_txt and "Estudos de Documentação" in p3_txt, \
+            f"6021 4.3.1.1 a: título e subtítulo na folha de rosto:\n{p3_txt}"
+        assert "ISSN 2965-0003" in p3_txt, "6021 4.3.1.1 b: ISSN ausente na folha de rosto"
+        assert "Rev. Bras. Normas, Brasília, v. 4, n. 2/3, p. 101-110, maio/ago. 2026." in p3_txt, \
+            f"6021 5.7.1.1: legenda completa na folha de rosto incorreta (deve excluir 3ª/4ª capas):\n{p3_txt}"
+        p3_words = pdf.pages[2].extract_words()
+        y_issn = min(w["top"] for w in p3_words if "2965-0003" in w["text"])
+        y_leg = min(w["top"] for w in p3_words if "101-110," in w["text"])
+        assert y_issn < y_leg, f"6021 4.3.1.1 b: ISSN (y={y_issn}) deve ficar acima da legenda (y={y_leg})"
+
+        # 4.3.1.2: verso da folha de rosto (P4)
+        p4_txt = pdf.pages[3].extract_text() or ""
+        for esperado in ("© 2026 Instituto Brasileiro de Exemplo", "reproduzida", "https://exemplo.org/rbn", "quadrimestral", "ISSN 2965-0003"):
+            assert esperado in p4_txt, f"6021 4.3.1.2: '{esperado}' ausente no verso da folha de rosto"
+
+        # 4.3.3: sumário PT (P5=103) e sumário EN (P6=104)
+        toc_pt = pdf.pages[4].extract_text() or ""
+        assert "Primeiro Artigo de Auditoria: um estudo de caso" in toc_pt and "106" in toc_pt, \
+            f"6021 4.3.3: sumário PT sem artigo 1 / página 106:\n{toc_pt}"
+        assert "Segundo Artigo de Auditoria" in toc_pt and "108" in toc_pt, \
+            f"6021 4.3.3: sumário PT sem artigo 2 / página 108:\n{toc_pt}"
+        assert "INSTRUÇÕES PARA AUTORES" in toc_pt and "110" in toc_pt, \
+            f"6021 4.3.3: sumário PT sem instruções / página 110:\n{toc_pt}"
+        assert "INTRODUÇÃO" not in toc_pt, "6021 4.3.3: seções internas dos artigos não devem entrar no sumário"
+
+        toc_en = pdf.pages[5].extract_text() or ""
+        assert "CONTENTS" in toc_en and "First Audit Paper: a case study" in toc_en and "Second Audit Paper" in toc_en and "AUTHOR GUIDELINES" in toc_en, \
+            f"6021 4.3.3: sumário em língua estrangeira incompleto:\n{toc_en}"
+
+        # 5.6 + 5.7.1.2: paginação sequencial 103..110 e legendas bibliográficas exatas por seção/artigo
+        esperado_paginas = {
+            4: ("103", "p. 103,"),
+            5: ("104", "p. 104,"),
+            6: ("105", "p. 105,"),
+            7: ("106", "p. 106-107,"),
+            8: ("107", "p. 106-107,"),
+            9: ("108", "p. 108-109,"),
+            10: ("109", "p. 108-109,"),
+            11: ("110", "p. 110,"),
+        }
+        for pi, (num_str, faixa) in esperado_paginas.items():
+            hw = hdr_words(pdf.pages[pi])
+            assert [w["text"] for w in hw] == [num_str], f"6021 5.6: P{pi+1} deveria exibir página {num_str}, obteve {hw}"
+            assert approx(hw[0]["size"], 10.0, 0.1), f"6021: número de página deve ser 10pt: {hw[0]}"
+            assert approx(hw[0]["x1"], 538.6, 1.0), f"6021 anverso: número de página deve ficar à direita (19cm): {hw[0]}"
+            ft = ftr_text(pdf.pages[pi])
+            assert f"Rev. Bras. Normas, Brasília, v. 4, n. 2/3, {faixa} maio/ago. 2026." in ft, \
+                f"6021 5.7.1.2: legenda da P{pi+1} incorreta: '{ft}'"
+
+        # Reinício de seção e equação no 2º artigo
+        art2_txt = pdf.pages[9].extract_text() or ""
+        assert "1 INTRODUÇÃO" in art2_txt and "(1)" in art2_txt, \
+            f"6021 4.4: 2º artigo deveria reiniciar seção 1 e equação (1):\n{art2_txt}"
+
+    # 2) Frente-verso (com 1ª + 2ª + 3ª + 4ª capas)
+    fv_src_txt = open(os.path.join(TESTS_DIR, "nbr6021_periodico.typ")).read().replace(
+        "frente-verso: false,", "frente-verso: true,"
+    )
+    with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_6021_fv_", suffix=".typ", delete=False) as f:
+        f.write(fv_src_txt)
+        fv_src = f.name
+    fv_pdf = os.path.join(tmpdir, "nbr6021_frente_verso.pdf")
+    try:
+        compile_typ(fv_src, fv_pdf)
+    finally:
+        os.unlink(fv_src)
+
+    with pdfplumber.open(fv_pdf) as pdf:
+        # P1=1ª capa (ímpar), P2=2ª capa (par), P3=folha de rosto (ímpar, p. 101), P4=verso (par, p. 102)
+        fr_idx = find_page(pdf, "p. 101-110,")
+        assert fr_idx == 2, f"6021 FV: folha de rosto deveria ser P3 (ímpar) com p. 101-110, caiu em P{fr_idx+1}"
+        # P5 (ímpar)=103 alinhado à direita (19cm); P6 (par)=104 alinhado à esquerda (2cm)
+        h_imp = hdr_words(pdf.pages[4])
+        h_par = hdr_words(pdf.pages[5])
+        assert [w["text"] for w in h_imp] == ["103"] and approx(h_imp[0]["x1"], 538.6, 1.0), \
+            f"6021 FV: ímpar P5 deveria ter 103 à direita (19cm): {h_imp}"
+        assert [w["text"] for w in h_par] == ["104"] and approx(h_par[0]["x0"], 56.7, 1.0), \
+            f"6021 FV: par P6 deveria ter 104 à esquerda (2cm): {h_par}"
+        # 3ª capa em ímpar, 4ª capa em par, sem moldura
+        c3_idx = find_page(pdf, "OBJETIVOS DA PUBLICAÇÃO")
+        c4_idx = find_page(pdf, "LANÇAMENTOS DA EDITORA")
+        assert (c3_idx + 1) % 2 == 1, f"6021 FV: 3ª capa deve ser ímpar, caiu em P{c3_idx+1}"
+        assert (c4_idx + 1) % 2 == 0, f"6021 FV: 4ª capa deve ser par, caiu em P{c4_idx+1}"
+        assert hdr_words(pdf.pages[c3_idx]) == [] and ftr_words(pdf.pages[c3_idx]) == [], "6021 FV: 3ª capa sem moldura"
+        assert hdr_words(pdf.pages[c4_idx]) == [] and ftr_words(pdf.pages[c4_idx]) == [], "6021 FV: 4ª capa sem moldura"
+
+    # 3) Frente-verso SEM 2ª capa + periódico anual + formato compacto + data diária + suplemento
+    var_src_txt = (
+        '#import "/lib.typ": *\n'
+        '#show: periodical.with(\n'
+        '  titulo: "Annual Review of Chemistry",\n'
+        '  titulo-abreviado: "Annu. Rep. Med. Chem.",\n'
+        '  issn: "0317-8471",\n'
+        '  volume: 48,\n'
+        '  ano: 2013,\n'
+        '  local: "New York",\n'
+        '  suplemento: "Supl. 1",\n'
+        '  frente-verso: true,\n'
+        ')\n'
+        '#periodical-cover()\n'
+        '#periodical-title-page()\n'
+        '#periodical-article(titulo: "Artigo Anual", autores: ((name: "A. Autor"),))[\n'
+        '  = Seção\n'
+        '  #bibliographic-legend(titulo-abreviado: "Rev. Flor", local: "Rio de Janeiro", volume: 5, numero: "1/6", paginas: "9-18", dia: 16, mes-inicio: 9, ano: 2014, formato: "compacto")\n'
+        ']\n'
+    )
+    with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_6021_var_", suffix=".typ", delete=False) as f:
+        f.write(var_src_txt)
+        var_src = f.name
+    var_pdf = os.path.join(tmpdir, "nbr6021_variantes.pdf")
+    try:
+        compile_typ(var_src, var_pdf)
+    finally:
+        os.unlink(var_src)
+
+    with pdfplumber.open(var_pdf) as pdf:
+        # P1=capa, P2=verso em branco sem moldura, P3=folha de rosto (p. 1-2), P4=artigo (p. 2)
+        assert (pdf.pages[1].extract_text() or "").strip() == "", "6021 FV sem 2ª capa: P2 deve ficar em branco"
+        assert hdr_words(pdf.pages[1]) == [] and ftr_words(pdf.pages[1]) == [], "6021 FV P2 em branco sem moldura"
+        p1_txt = pdf.pages[0].extract_text() or ""
+        assert "Supl. 1" in p1_txt and "v. 48" in p1_txt and "n." not in p1_txt, \
+            f"6021 5.4 / anual: capa anual com suplemento sem 'n.':\n{p1_txt}"
+        p3_txt = pdf.pages[2].extract_text() or ""
+        assert "Annu. Rep. Med. Chem., New York, v. 48, Supl. 1, p. 1-2, 2013." in p3_txt, \
+            f"6021 5.4 / 5.7.2.5 e: legenda anual com suplemento na folha de rosto:\n{p3_txt}"
+        p4_txt = pdf.pages[3].extract_text() or ""
+        assert "Rev. Flor, Rio de Janeiro, 5(1/6):9-18, 16 set. 2014." in p4_txt, \
+            f"6021 5.7.2.3 b / 5.7.2.4: legenda compacta com data diária:\n{p4_txt}"
+
+    # 4) Validações negativas (ISSN inválido e volume/número em romanos)
+    def _must_fail(body, expected_substr, label):
+        with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_6021_neg_", suffix=".typ", delete=False) as f:
+            f.write('#import "/lib.typ": *\n' + body)
+            src = f.name
+        try:
+            res = subprocess.run(["typst", "compile", "--root", ROOT, src, os.path.join(tmpdir, f"{label}.pdf")],
+                                 capture_output=True, text=True)
+        finally:
+            os.unlink(src)
+        assert res.returncode != 0 and expected_substr in res.stderr, \
+            f"6021 {label}: deveria falhar contendo '{expected_substr}', stderr:\n{res.stderr}"
+
+    _must_fail('#show: periodical.with(titulo: "T", issn: "0317-8472")\n#periodical-cover()\n', "ISSN", "issn_invalido")
+    _must_fail('#show: periodical.with(titulo: "T", volume: "IV")\n#periodical-cover()\n', "arábicos", "vol_romano")
+    _must_fail('#show: periodical.with(titulo: "T", numero: "II")\n#periodical-cover()\n', "arábicos", "num_romano")
+
+    # 5) Validação de examples/periodico-exemplo.typ com pdfplumber
+    ex_pdf = os.path.join(tmpdir, "periodico_exemplo.pdf")
+    compile_typ(os.path.join(ROOT, "examples", "periodico-exemplo.typ"), ex_pdf)
+    with pdfplumber.open(ex_pdf) as pdf:
+        assert len(pdf.pages) == 17, f"periodico-exemplo.typ esperadas 17 páginas, obtidas {len(pdf.pages)}"
+        assert "p. 181-196," in (pdf.pages[1].extract_text() or ""), "periodico-exemplo: folha de rosto deve exibir p. 181-196"
+        assert "p. 185-187," in ftr_text(pdf.pages[5]), f"periodico-exemplo: artigo 1 deveria ter p. 185-187: {ftr_text(pdf.pages[5])}"
+        assert "p. 188-191," in ftr_text(pdf.pages[8]), f"periodico-exemplo: artigo 2 deveria ter p. 188-191: {ftr_text(pdf.pages[8])}"
+        assert "p. 192-195," in ftr_text(pdf.pages[12]), f"periodico-exemplo: artigo 3 deveria ter p. 192-195: {ftr_text(pdf.pages[12])}"
+        assert "p. 196," in ftr_text(pdf.pages[16]), f"periodico-exemplo: instruções deveria ter p. 196: {ftr_text(pdf.pages[16])}"
+
+    print("  [OK] nbr6021_periodico.typ (anverso, frente-verso, capas, legendas, variantes e periodico-exemplo)")
+
 def test_examples(tmpdir):
     ex_dir = os.path.join(ROOT, "examples")
     for name in sorted(os.listdir(ex_dir)):
@@ -1037,6 +1243,7 @@ def main():
         test_nbr15287_projeto(tmpdir)
         test_nbr10719_relatorio(tmpdir)
         test_nbr6029_livro(tmpdir)
+        test_nbr6021_periodico(tmpdir)
         test_examples(tmpdir)
     print("\nTodos os testes passaram.")
 
