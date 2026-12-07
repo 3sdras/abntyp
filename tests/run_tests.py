@@ -1477,7 +1477,7 @@ def test_nbr15437_poster(tmpdir):
     variantes = [
         ("a0", 84.1, 118.9, True, '#show: poster-a0.with(titulo: [Pôster *A0*?], subtitulo: "subtítulo sem dois-pontos", autores: "Instituto de Exemplo")\n= Seção\nConteúdo.'),
         ("a1", 60.0, 90.0, True, f'#show: poster-a1.with(titulo: "Pôster Mínimo", autores: "Autor Único", texto-resumo: [{resumo_travessoes}], palavras-chave: ("a",))\n#rect(width: 10cm, height: 5cm)'),
-        ("eletronico", 33.867, 19.05, False, '#show: poster.with(titulo: "Pôster Eletrônico", autores: "Entidade Científica", largura: 33.867cm, altura: 19.05cm, tamanho-titulo: 20pt, tamanho-corpo: 12pt, tamanho-minimo: 10pt, num-colunas: 2)\n= Seção\nConteúdo em tela 16:9.'),
+        ("eletronico", 33.867, 19.05, False, '#show: poster.with(titulo: "Pôster Eletrônico", autores: "Entidade Científica", texto-resumo: [Resumo conciso para tela eletrônica em 16:9.], palavras-chave: ("eletrônico", "pôster"), largura: 33.867cm, altura: 19.05cm, tamanho-titulo: 20pt, tamanho-corpo: 12pt, tamanho-minimo: 9pt, num-colunas: 2)\n= Introdução\nConteúdo em tela 16:9 que cabe na página 1.\n= Conclusão\nSegundo bloco de conteúdo.'),
     ]
     for nome, w_cm, h_cm, check_20pt, code in variantes:
         with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix=f"_tmp_15437_{nome}_", suffix=".typ", delete=False) as f:
@@ -1499,6 +1499,30 @@ def test_nbr15437_poster(tmpdir):
                 txt = p.extract_text() or ""
                 assert "A0?" in txt and "A0?:" not in txt, f"15437 4.2: não duplicar ':' após '?' em content:\n{txt}"
 
+    # 2b) Pôster curto (1 seção + referências em 3 colunas equilibradas): título REFERÊNCIAS
+    #     deve permanecer na mesma coluna e acima da primeira entrada (sticky: true)
+    curto_txt = (
+        '#import "/lib.typ": *\n'
+        '#show: poster.with(titulo: "Pôster Curto", autores: "Autor Único", num-colunas: 3)\n'
+        '#poster-section(titulo: "Introdução")[Texto breve da seção introdutória do pôster curto.]\n'
+        '#poster-references(([SILVA, A. *Obra de teste*. Brasília: Editora, 2026.], [COSTA, B. *Outra obra*. Recife: UFPE, 2025.]))\n'
+    )
+    with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_15437_curto_", suffix=".typ", delete=False) as f:
+        f.write(curto_txt)
+        curto_src = f.name
+    curto_pdf = os.path.join(tmpdir, "nbr15437_curto.pdf")
+    try:
+        compile_typ(curto_src, curto_pdf)
+    finally:
+        os.unlink(curto_src)
+    with pdfplumber.open(curto_pdf) as pdf:
+        assert len(pdf.pages) == 1, f"15437 curto: esperado 1 página, obteve {len(pdf.pages)}"
+        w_curto = pdf.pages[0].extract_words()
+        w_tit = [w for w in w_curto if w["text"] == "REFERÊNCIAS"][0]
+        w_ent = [w for w in w_curto if w["text"] == "SILVA,"][0]
+        assert abs(w_tit["x0"] - w_ent["x0"]) < 10.0 and w_tit["top"] < w_ent["top"], \
+            f"15437 4.7: título REFERÊNCIAS (x={w_tit['x0']:.1f}, y={w_tit['top']:.1f}) separou-se da 1ª entrada (x={w_ent['x0']:.1f}, y={w_ent['top']:.1f})"
+
     # 3) Validações negativas
     def _must_fail(body, expected_substr, label):
         with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_15437_neg_", suffix=".typ", delete=False) as f:
@@ -1518,6 +1542,7 @@ def test_nbr15437_poster(tmpdir):
     _must_fail('#show: poster.with(titulo: "T", autores: ("",))\nTexto.\n', "nome não vazio", "autor_vazio_str")
     _must_fail('#show: poster.with(titulo: "T", autores: ((name: "  "),))\nTexto.\n', "nome não vazio", "autor_vazio_dict")
     _must_fail('#show: poster.with(titulo: "T", autores: "A")\n', "conteúdo", "conteudo_vazio")
+    _must_fail('#show: poster.with(titulo: "T", autores: "A")\n#v(1cm)\n\\\n', "conteúdo", "conteudo_so_espaco")
     _must_fail('#show: poster.with(titulo: "T", autores: "A", texto-resumo: [P1.\n\nP2.], palavras-chave: ("a",))\nTexto.\n', "parágrafo", "resumo_2_par")
     resumo_101 = " ".join(["palavra"] * 101) + "."
     _must_fail(f'#show: poster.with(titulo: "T", autores: "A", texto-resumo: [{resumo_101}], palavras-chave: ("a",))\nTexto.\n', "100 palavras", "resumo_101_palavras")

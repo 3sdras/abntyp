@@ -59,7 +59,7 @@
   else if type(x) == str { x.trim() == "" }
   else if type(x) == content {
     let f = x.func()
-    if f in ([ ].func(), linebreak, parbreak) { true }
+    if f in ([ ].func(), linebreak, parbreak, v, h, colbreak, pagebreak) { true }
     else if x.has("text") { x.text.trim() == "" }
     else if x.has("children") { x.children.all(_poster-conteudo-vazio) }
     else { false }
@@ -321,10 +321,17 @@
   if num-colunas == 1 or not equilibrar {
     return columns(num-colunas, gutter: gutter, body)
   }
+  block(height: 0pt, above: 0pt, below: 0pt)[#metadata(none) <abnt-poster-inicio-corpo>]
   layout(size => {
     let largura = (size.width - (num-colunas - 1) * gutter) / num-colunas
     let h = measure(width: largura, body).height / num-colunas + 4 * 1.2 * tamanho-corpo
-    if h >= size.height {
+    // Desconta o espaco ja ocupado pelo cabecalho e resumo na pagina 1
+    let marcas = query(<abnt-poster-inicio-corpo>)
+    let restante = if marcas.len() > 0 {
+      let loc = marcas.first().location().position()
+      if loc.page > 1 { 0pt } else { size.height - (loc.y - 2cm) }
+    } else { size.height }
+    if h >= restante {
       columns(num-colunas, gutter: gutter, body)
     } else {
       block(width: 100%, height: h, breakable: false, columns(num-colunas, gutter: gutter, body))
@@ -507,8 +514,7 @@
 #let poster-references(itens) = context {
   let corpo = text.size
   let tam-ref = _poster-piso(0.8 * corpo, minimo: _poster-tam-min.get())
-  text(weight: "bold", size: 1.2em)[REFERÊNCIAS]
-  v(0.4em)
+  block(sticky: true, below: 0.4em, text(weight: "bold", size: 1.2em)[REFERÊNCIAS])
 
   set text(
     size: tam-ref,
