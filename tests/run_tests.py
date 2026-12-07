@@ -953,6 +953,7 @@ def test_nbr6029_livro(tmpdir):
     # 4.2.1.2.1 e: volume em algarismos romanos deve falhar (qualquer designação); falso positivo "mil" deve passar
     _must_fail('#show: livro.with(titulo: "T", volume: "III")\n#book-title-page()\n', "arábicos", "vol_romano")
     _must_fail('#show: livro.with(titulo: "T", volume: "Tomo IV")\n#book-title-page()\n', "arábicos", "tomo_romano")
+    _must_fail('#show: livro.with(titulo: "T", volume: "Tomo IV.")\n#book-title-page()\n', "arábicos", "tomo_romano_ponto")
     _must_fail('#show: livro.with(titulo: "T", volume: "Livro II")\n#book-title-page()\n', "arábicos", "livro_romano")
     _must_fail('#show: livro.with(titulo: "T", volume: "Fascículo III")\n#book-title-page()\n', "arábicos", "fasciculo_romano")
     _must_fail('#show: livro.with(titulo: "T", volume: "Volume 2, parte I")\n#book-title-page()\n', "arábicos", "parte_romano")
