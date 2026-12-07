@@ -1638,12 +1638,13 @@ def test_normas_auxiliares(tmpdir):
     _must_fail('#show: review-mode.with(barra: "meio")\nTexto.\n', "barra", "rev_barra_invalida")
     _must_fail('#barra-atencao(variacao: 8)\n', "1 a 7", "rev_barra_atencao_invalida")
 
-    # NBR 6025:2002 (3.3-3.6): sinais na margem em 1 coluna (direita, esq->dir) e 2 colunas (esq/dir)
+    # NBR 6025:2002 (3.3-3.6): sinais na margem em 1 coluna (direita, esq->dir, linha cheia com 6 marcas,
+    # e sinais de construção) e 2 colunas (esq/dir)
     rev1_txt = (
         '#import "/lib.typ": *\n'
         '#show: review-mode.with(colunas: 1, barra: "depois")\n'
-        'Linha com #suprimir[erro] e #inserir[extra] no texto.\n\n'
-        'Ordem: #transpor-palavras((2, [segunda]), (1, [primeira])).\n'
+        'Linha com #suprimir[a] #inserir[b] #duvida() #mark-italic[c] #see-original() #keep-original[d].\n\n'
+        'Linha só sinais: #join-space() #separate() #substituir-letra() #new-paragraph() #descondensar().\n'
     )
     with tempfile.NamedTemporaryFile("w", dir=TESTS_DIR, prefix="_tmp_6025_c1_", suffix=".typ", delete=False) as f:
         f.write(rev1_txt)
@@ -1654,14 +1655,22 @@ def test_normas_auxiliares(tmpdir):
     finally:
         os.unlink(rev1_src)
     with pdfplumber.open(rev1_pdf) as pdf:
-        ws = pdf.pages[0].extract_words()
-        # Na margem direita (x0 > 17cm): "x" (suprimir) deve vir à esquerda de "extra" (inserir) na mesma linha
+        p = pdf.pages[0]
+        ws = p.extract_words()
+        # Linha 1 (6 marcações): "x" até "vale" todos na margem direita e na MESMA altura y (não cai para a linha 2!)
         m_dir = [w for w in ws if cm(w["x0"]) > 17.0]
         w_x = [w for w in m_dir if w["text"] == "x"]
-        w_ex = [w for w in m_dir if w["text"] == "extra"]
-        assert w_x and w_ex, f"6025 3.4: sinais ausentes na margem direita: {m_dir}"
-        assert w_x[0]["x0"] < w_ex[0]["x0"] and abs(w_x[0]["top"] - w_ex[0]["top"]) < 10.0, \
-            f"6025 3.6: sinais na mesma linha devem seguir esquerda->direita: x={w_x[0]}, extra={w_ex[0]}"
+        w_vale = [w for w in m_dir if w["text"] == "vale"]
+        assert w_x and w_vale, f"6025 3.4: sinais ausentes na margem direita: {m_dir}"
+        assert w_x[0]["x0"] < w_vale[0]["x0"] and abs(w_x[0]["top"] - w_vale[0]["top"]) < 5.0, \
+            f"6025 3.6 (R7): 6º sinal ('vale') não pode cair para a linha seguinte: x={w_x[0]}, vale={w_vale[0]}"
+        # Linha 2 (sinais de construção: join-space, separate "#", substituir-letra, new-paragraph, descondensar)
+        w_hash = [w for w in m_dir if "#" in w["text"]]
+        assert w_hash, f"6025 3.3 (N3): sinal '#' (separate) ausente na margem direita: {m_dir}"
+        # Verifica também presença de curvas vetoriais na margem direita na altura da linha 2
+        y_l2 = w_hash[0]["top"]
+        curves_l2 = [c for c in p.curves if cm(c["x0"]) > 17.0 and abs(c["top"] - y_l2) < 12.0]
+        assert len(curves_l2) >= 4, f"6025 3.3 (N3): sinais vetoriais ausentes na margem direita da linha 2 (curves={len(curves_l2)})"
 
     rev2_txt = (
         '#import "/lib.typ": *\n'

@@ -20,6 +20,12 @@
   }
 }
 
+// Emite o proprio sinal na margem (quando em `review-mode()`) e o exibe no texto (3.3)
+#let _sinal-rev(sinal, cor: red) = {
+  _rev-emitir(sinal, cor: cor)
+  sinal
+}
+
 // === Desenho dos sinais ===
 
 /// Passos de um traco em fracoes de 1em (origem no canto superior esquerdo):
@@ -79,26 +85,26 @@
 
 /// Suprimir letras: "x" ou "phi" (a norma pede um unico sinal)
 /// - forma: "x" (padrao) ou "fi"
-#let suprimir-letras(forma: "x") = {
-  text(fill: red, style: "italic", if forma == "fi" { "φ" } else { "x" })
-}
+#let suprimir-letras(forma: "x") = _sinal-rev(
+  text(fill: red, style: "italic", if forma == "fi" { "φ" } else { "x" }),
+)
 
 /// Suprimir espaco: traco vertical entre dois arcos
-#let suprimir-espaco() = _sinal(
+#let suprimir-espaco() = _sinal-rev(_sinal(
   0.55,
   (("M", 0.06, 0.3), ("C", 0.12, 0.0, 0.43, 0.0, 0.49, 0.3)),
   (("M", 0.06, 0.7), ("C", 0.12, 1.0, 0.43, 1.0, 0.49, 0.7)),
   _poli((0.275, 0.12), (0.275, 0.88)),
-)
+))
 
 /// Retirar e unir: "x" entre dois arcos
-#let retirar-e-unir() = _sinal(
+#let retirar-e-unir() = _sinal-rev(_sinal(
   0.55,
   (("M", 0.06, 0.25), ("C", 0.12, -0.05, 0.43, -0.05, 0.49, 0.25)),
   (("M", 0.06, 0.75), ("C", 0.12, 1.05, 0.43, 1.05, 0.49, 0.75)),
   _poli((0.15, 0.3), (0.4, 0.7)),
   _poli((0.4, 0.3), (0.15, 0.7)),
-)
+))
 
 /// Marca texto para insercao
 /// Mostra onde inserir novo conteudo (sinal "V", tabela 1)
@@ -118,7 +124,7 @@
 }
 
 /// Substituir letra: traco inclinado
-#let substituir-letra() = _sinal(0.4, _poli((0.1, 0.95), (0.3, 0.05)))
+#let substituir-letra() = _sinal-rev(_sinal(0.4, _poli((0.1, 0.95), (0.3, 0.05))))
 
 /// Marca texto para transposicao
 /// Indica que elementos devem trocar de posicao: o primeiro leva o colchete
@@ -135,18 +141,24 @@
 }
 
 /// Sinal de margem de transpor letra, palavra ou trecho (tabela 1)
-#let transpor-sinal() = _sinal(
-  2.4,
-  _poli((0.05, 0.1), (0.05, 0.9), (0.5, 0.9), (0.5, 0.1), (0.95, 0.1), (0.95, 0.9)),
-  _poli((1.45, 0.9), (1.45, 0.1), (1.9, 0.1), (1.9, 0.9), (2.35, 0.9), (2.35, 0.0)),
+#let transpor-sinal() = _sinal-rev(
+  _sinal(
+    2.4,
+    _poli((0.05, 0.1), (0.05, 0.9), (0.5, 0.9), (0.5, 0.1), (0.95, 0.1), (0.95, 0.9)),
+    _poli((1.45, 0.9), (1.45, 0.1), (1.9, 0.1), (1.9, 0.9), (2.35, 0.9), (2.35, 0.0)),
+    cor: rgb("#8B4513"),
+  ),
   cor: rgb("#8B4513"),
 )
 
 /// Transpor linhas: um "2" e um "5" quadrados (tabela 1)
-#let transpor-linhas() = _sinal(
-  1.3,
-  _poli((0.05, 0.1), (0.5, 0.1), (0.5, 0.5), (0.05, 0.5), (0.05, 0.9), (0.5, 0.9)),
-  _poli((1.25, 0.1), (0.8, 0.1), (0.8, 0.5), (1.25, 0.5), (1.25, 0.9), (0.8, 0.9)),
+#let transpor-linhas() = _sinal-rev(
+  _sinal(
+    1.3,
+    _poli((0.05, 0.1), (0.5, 0.1), (0.5, 0.5), (0.05, 0.5), (0.05, 0.9), (0.5, 0.9)),
+    _poli((1.25, 0.1), (0.8, 0.1), (0.8, 0.5), (1.25, 0.5), (1.25, 0.9), (0.8, 0.9)),
+    cor: rgb("#8B4513"),
+  ),
   cor: rgb("#8B4513"),
 )
 
@@ -182,24 +194,24 @@
 }
 
 /// Subscrever caractere: degrau elevado (tabela 1)
-#let subscrever-caractere() = _sinal(
+#let subscrever-caractere() = _sinal-rev(_sinal(
   1.1,
   _poli((0.05, 0.75), (0.35, 0.75), (0.35, 0.25), (0.75, 0.25), (0.75, 0.75), (1.05, 0.75)),
-)
+))
 
 /// Sobrescrever caractere: degrau rebaixado (tabela 1)
-#let sobrescrever-caractere() = _sinal(
+#let sobrescrever-caractere() = _sinal-rev(_sinal(
   1.1,
   _poli((0.05, 0.25), (0.35, 0.25), (0.35, 0.75), (0.75, 0.75), (0.75, 0.25), (1.05, 0.25)),
-)
+))
 
 /// Colocar a palavra ou texto no ponto indicado pela seta (tabela 1)
-#let mover-com-seta() = _sinal(
+#let mover-com-seta() = _sinal-rev(_sinal(
   1.1,
   (("M", 0.15, 0.72), ("C", 0.15, 0.52, 0.45, 0.52, 0.45, 0.72), ("C", 0.45, 0.92, 0.15, 0.92, 0.15, 0.72), ("Z",)),
   _poli((0.4, 0.58), (0.95, 0.18)),
   _poli((0.72, 0.18), (0.95, 0.18), (0.85, 0.4)),
-)
+))
 
 /// Variacoes da barra de atencao para muitos erros na mesma linha (tabela 1: 1 a 7)
 #let barra-atencao(variacao: 1, cor: red) = {
@@ -233,15 +245,13 @@
 
 /// Indica que o espaco deve ser unido: sinal de "Unir" da norma (tabela 1),
 /// um arco em "S"; o de "Suprimir espaco" e outro (`suprimir-espaco`)
-#let join-space() = _sinal(
+#let join-space() = _sinal-rev(_sinal(
   0.95,
   (("M", 0.05, 0.55), ("C", 0.15, -0.05, 0.4, -0.05, 0.5, 0.5), ("C", 0.6, 1.05, 0.85, 1.05, 0.95, 0.4)),
-)
+))
 
 /// Indica que deve separar (adicionar espaco)
-#let separate() = {
-  text(fill: red, sym.hash)
-}
+#let separate() = _sinal-rev(text(fill: red, sym.hash))
 
 /// Referencia ao original - indica salto de trecho (sinal "v.o" circulado)
 #let see-original() = {
@@ -318,80 +328,89 @@
 // === Marcacoes de paragrafo ===
 
 /// Indica abertura de novo paragrafo (colchete aberto, tabela 2)
-#let new-paragraph() = _sinal(0.5, _poli((0.45, 0.1), (0.12, 0.1), (0.12, 0.9), (0.45, 0.9)))
+#let new-paragraph() = _sinal-rev(_sinal(0.5, _poli((0.45, 0.1), (0.12, 0.1), (0.12, 0.9), (0.45, 0.9))))
 
 /// Indica centralizacao (par de colchetes, tabela 2)
-#let center-text() = _sinal(
-  1.5,
-  _poli((0.45, 0.1), (0.12, 0.1), (0.12, 0.9), (0.45, 0.9)),
-  _poli((1.05, 0.1), (1.38, 0.1), (1.38, 0.9), (1.05, 0.9)),
+#let center-text() = _sinal-rev(
+  _sinal(
+    1.5,
+    _poli((0.45, 0.1), (0.12, 0.1), (0.12, 0.9), (0.45, 0.9)),
+    _poli((1.05, 0.1), (1.38, 0.1), (1.38, 0.9), (1.05, 0.9)),
+    cor: blue,
+  ),
   cor: blue,
 )
 
 /// Indica alinhamento a esquerda (tabela 2: haste vertical a esquerda com degrau a direita)
-#let align-left() = _sinal(
-  0.8,
-  _poli((0.15, 0.1), (0.15, 0.9)),
-  _poli((0.15, 0.32), (0.68, 0.32), (0.68, 0.68), (0.15, 0.68)),
+#let align-left() = _sinal-rev(
+  _sinal(
+    0.8,
+    _poli((0.15, 0.1), (0.15, 0.9)),
+    _poli((0.15, 0.32), (0.68, 0.32), (0.68, 0.68), (0.15, 0.68)),
+    cor: blue,
+  ),
   cor: blue,
 )
 
 /// Indica alinhamento a direita (tabela 2: haste vertical a direita com degrau a esquerda)
-#let align-right() = _sinal(
-  0.8,
-  _poli((0.65, 0.1), (0.65, 0.9)),
-  _poli((0.65, 0.32), (0.12, 0.32), (0.12, 0.68), (0.65, 0.68)),
+#let align-right() = _sinal-rev(
+  _sinal(
+    0.8,
+    _poli((0.65, 0.1), (0.65, 0.9)),
+    _poli((0.65, 0.32), (0.12, 0.32), (0.12, 0.68), (0.65, 0.68)),
+    cor: blue,
+  ),
   cor: blue,
 )
 
 /// Recorrer texto: curva que volta, terminada em seta para a esquerda (tabela 2)
-#let recorrer-texto() = _sinal(
+#let recorrer-texto() = _sinal-rev(_sinal(
   1.2,
   (("M", 0.05, 0.7), ("C", -0.1, 0.45, 0.2, 0.3, 0.4, 0.55), ("C", 0.6, 0.8, 0.95, 0.75, 1.1, 0.45), ("C", 1.15, 0.3, 1.0, 0.25, 0.8, 0.3)),
   _poli((0.95, 0.12), (0.8, 0.3), (0.95, 0.48)),
-)
+))
 
 /// Abrir entrelinha: traco terminado em "<" (tabela 2)
-#let abrir-entrelinha() = _sinal(
+#let abrir-entrelinha() = _sinal-rev(_sinal(
   1.2,
   _poli((0.05, 0.5), (0.85, 0.5)),
   _poli((1.1, 0.2), (0.85, 0.5), (1.1, 0.8)),
-)
+))
 
 /// Diminuir entrelinha: seta terminada em "x" (tabela 2)
-#let diminuir-entrelinha() = _sinal(
+#let diminuir-entrelinha() = _sinal-rev(_sinal(
   1.3,
   _poli((0.9, 0.5), (0.1, 0.5)),
   _poli((0.3, 0.25), (0.1, 0.5), (0.3, 0.75)),
   _poli((0.95, 0.25), (1.25, 0.75)),
   _poli((1.25, 0.25), (0.95, 0.75)),
-)
+))
 
 /// Evitar brancos entre as linhas do texto: dois ziguezagues (tabela 2)
-#let evitar-brancos-entre-linhas() = _sinal(
+#let evitar-brancos-entre-linhas() = _sinal-rev(_sinal(
   0.7,
   _poli((0.25, 0.0), (0.05, 0.33), (0.3, 0.66), (0.1, 1.0)),
   _poli((0.6, 0.0), (0.4, 0.33), (0.65, 0.66), (0.45, 1.0)),
-)
+))
 
 /// Evitar sequencia de brancos no final de linha: um ziguezague (tabela 2)
-#let evitar-brancos-no-fim-da-linha() = _sinal(
+#let evitar-brancos-no-fim-da-linha() = _sinal-rev(_sinal(
   0.35,
   _poli((0.25, 0.0), (0.05, 0.33), (0.3, 0.66), (0.1, 1.0)),
-)
+))
 
 /// Evitar palavra ou trecho repetido em linhas seguidas: retangulo (tabela 2)
-#let evitar-palavra-repetida() = _sinal(
+#let evitar-palavra-repetida() = _sinal-rev(_sinal(
   1.2,
   _poli((0.05, 0.2), (1.15, 0.2), (1.15, 0.8), (0.05, 0.8), fechar: true),
-)
+))
 
 /// Descondensar texto: traco com dentes (tabela 2)
-#let descondensar() = _sinal(
+#let descondensar() = _sinal-rev(_sinal(
   1.3,
   _poli((0.0, 0.3), (1.25, 0.3)),
   ..range(0, 13).map(i => _poli((0.05 + i * 0.1, 0.3), (0.05 + i * 0.1, 0.85))),
-)
+))
 
 // === Comentarios de revisao ===
 
@@ -466,19 +485,29 @@
       if barra == "antes" { [#b#h(0.15em)#it.sinal] } else { [#it.sinal#h(0.15em)#b] }
     }).join(h(0.4em))
 
+    // Mantem todos os sinais da linha em uma unica linha (escala se passar da largura da margem,
+    // evitando que o ultimo sinal caia na altura da linha seguinte — NBR 6025 3.3 e 3.6).
+    let disp = if g.lado == "direita" { m-dir - 5mm } else { m-esq - 6mm }
+    let linha-raw = box(text(size: 8pt, conteudo))
+    let larg = measure(linha-raw).width
+    let linha-fit = if larg > disp and larg > 0pt {
+      let fator = (disp / larg) * 100%
+      scale(x: fator, y: fator, reflow: true, linha-raw)
+    } else { linha-raw }
+
     if g.lado == "direita" {
       place(
         top + left,
         dx: page.width - m-dir + 3mm,
         dy: g.y - 0.85em,
-        box(width: m-dir - 5mm, text(size: 8pt, conteudo)),
+        box(width: disp, linha-fit),
       )
     } else {
       place(
         top + left,
         dx: 3mm,
         dy: g.y - 0.85em,
-        box(width: m-esq - 6mm, align(right, text(size: 8pt, conteudo))),
+        box(width: disp, align(right, linha-fit)),
       )
     }
   }
