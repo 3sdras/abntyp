@@ -243,6 +243,8 @@
 
   // Tabela maior que a página continua na seguinte (IBGE 8.3); o figure não quebra por padrão
   show figure.where(kind: table): set block(breakable: true)
+  // Quadro longo também continua na página seguinte, em vez de passar da margem inferior
+  show figure.where(kind: "quadro"): set block(breakable: true)
 
   // Exclusão de indentação em containers que não devem ser indentados
   show heading: set par(first-line-indent: 0pt, justify: false)

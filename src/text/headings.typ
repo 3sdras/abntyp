@@ -88,7 +88,9 @@
 /// e os templates (regra `show ref` em `with-abnt-setup`).
 /// Exemplo: #apendice("A", "Questionário aplicado") <apendice-a>
 #let apendice(letra, titulo) = {
-  heading(level: 1, numbering: none, supplement: "Apêndice " + upper(letra))[APÊNDICE #upper(letra) --- #upper(titulo)]
+  // Sem título, sem o travessão pendurado (a NBR 14724 pede o título; quem chama avisa).
+  let vazio = titulo == none or (type(titulo) == str and titulo.trim() == "")
+  heading(level: 1, numbering: none, supplement: "Apêndice " + upper(letra))[APÊNDICE #upper(letra)#if not vazio [ --- #upper(titulo)]]
 }
 
 /// Anexo ABNT — material NÃO elaborado pelo autor.
@@ -97,7 +99,9 @@
 /// e os templates (regra `show ref` em `with-abnt-setup`).
 /// Exemplo: #anexo("A", "Norma NBR 14724") <anexo-a>
 #let anexo(letra, titulo) = {
-  heading(level: 1, numbering: none, supplement: "Anexo " + upper(letra))[ANEXO #upper(letra) --- #upper(titulo)]
+  // Sem título, sem o travessão pendurado (a NBR 14724 pede o título; quem chama avisa).
+  let vazio = titulo == none or (type(titulo) == str and titulo.trim() == "")
+  heading(level: 1, numbering: none, supplement: "Anexo " + upper(letra))[ANEXO #upper(letra)#if not vazio [ --- #upper(titulo)]]
 }
 
 /// Glossário ABNT — lista de termos técnicos em ordem alfabética (pós-textual).
