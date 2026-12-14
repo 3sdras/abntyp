@@ -2,6 +2,7 @@
 // Formatação automática ABNT via CSL (NBR 6023:2025 / NBR 10520:2023)
 
 #import "../core/spacing.typ": abnt-leading, abnt-top-edge, abnt-bottom-edge
+#import "ajustes.typ": ajustes-abnt
 
 /// Configura bibliografia ABNT
 ///
@@ -72,6 +73,7 @@
 ///   Por ser textual, `, type =` ou `, eid =` escrito DENTRO do valor de outro
 ///   campo do mesmo `@article` (ex.: numa `note`) também é reescrito
 #let abnt-bibliography(arquivo, titulo: "REFERÊNCIAS", completa: false, itens: none) = {
+  show: ajustes-abnt
   // Título da seção de referências
   heading(level: 1, numbering: none, titulo)
 

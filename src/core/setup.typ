@@ -5,6 +5,7 @@
 #import "lists.typ": numeracao-enum
 #import "spacing.typ": abnt-leading, abnt-top-edge, abnt-bottom-edge
 #import "page.typ": abnt-fator-titulo
+#import "../references/ajustes.typ": ajustes-abnt
 
 // Numeração progressiva limitada à seção quinária (NBR 6024:2012 4.1 b).
 #let _numeracao-secoes(..nums) = {
@@ -112,6 +113,9 @@
     // além da margem direita de 2 cm (NBR 14724 5.1)
     overhang: false,
   )
+
+  // "et al." no lugar do "and others" do .bib (NBR 10520 6.1.2)
+  show cite: ajustes-abnt
 
   // Parágrafo com espaçamento 1,5 e recuo de 1,25cm
   set par(
