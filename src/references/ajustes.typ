@@ -13,7 +13,16 @@
 // `note` traz "mês final: abr.".
 #let _re-meses = regex("(\p{Ll}+\.?) (\d{4}[a-z]?)\. mês final: (\p{Ll}+\.?)\.?")
 
+// Endereço com trecho longo sem "/" ("...Mant.pdf&Expires=...&Signature=McL...")
+// não tem onde quebrar e passa da margem: dentro de links, trecho sem "/" de
+// 24 ou mais caracteres ganha pontos de quebra invisíveis a cada 12.
+#let _re-trecho-longo = regex("[^\s/\u{200b}]{24,}")
+
 #let ajustes-abnt(body) = {
+  show link: it => {
+    show _re-trecho-longo: t => t.text.clusters().chunks(12).map(c => c.join()).join(sym.zws)
+    it
+  }
   show _re-et-al-lista: [ #emph[et al.]]
   show _re-et-al-chamada: it => {
     let primeiro = it.text.split(regex("[;,]| e Others")).first().trim()

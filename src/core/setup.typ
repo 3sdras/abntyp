@@ -252,6 +252,17 @@
   show figure.where(kind: table): set block(breakable: true)
   // Quadro longo também continua na página seguinte, em vez de passar da margem inferior
   show figure.where(kind: "quadro"): set block(breakable: true)
+  // Com a figura quebrável, a legenda (em cima) podia ficar sozinha no pé da
+  // página, com a tabela inteira na seguinte: a legenda vai junto com o que
+  // vem depois dela.
+  show figure.where(kind: table): it => {
+    show figure.caption: c => block(sticky: true, width: 100%, c)
+    it
+  }
+  show figure.where(kind: "quadro"): it => {
+    show figure.caption: c => block(sticky: true, width: 100%, c)
+    it
+  }
 
   // Exclusão de indentação em containers que não devem ser indentados
   show heading: set par(first-line-indent: 0pt, justify: false)
