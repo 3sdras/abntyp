@@ -108,6 +108,9 @@
     region: "BR",
     top-edge: abnt-top-edge,
     bottom-edge: abnt-bottom-edge,
+    // Sem pontuação pendurada: vírgula e ponto no fim da linha ficariam ~2 mm
+    // além da margem direita de 2 cm (NBR 14724 5.1)
+    overhang: false,
   )
 
   // Parágrafo com espaçamento 1,5 e recuo de 1,25cm
