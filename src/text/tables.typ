@@ -63,13 +63,27 @@
     // Cabeçalho: o `table.header` que vier, ou as células da primeira linha
     let cabecalho = itens.position(i => é(i, table.header))
     if cabecalho == none {
-      let usado = 0
+      // Fim da primeira linha; se uma célula dela tem rowspan, o cabeçalho vai até
+      // a última linha que ela ocupa (senão a célula ficaria cortada na repetição
+      // do cabeçalho e as linhas seguintes sairiam deslocadas)
+      let ocupada = (0,) * ncols // linhas ainda ocupadas em cada coluna, contando a atual
+      let col = 0
       for (k, i) in itens.enumerate() {
-        usado += if type(i) == content { i.at("colspan", default: 1) } else { 1 }
-        if usado >= ncols {
-          itens = (table.header(..itens.slice(0, k + 1)), ..itens.slice(k + 1))
-          cabecalho = 0
-          break
+        if é(i, table.vline) { continue }
+        while col < ncols and ocupada.at(col) > 0 { col += 1 }
+        let cs = if type(i) == content { i.at("colspan", default: 1) } else { 1 }
+        let rs = if type(i) == content { i.at("rowspan", default: 1) } else { 1 }
+        for c in range(col, calc.min(col + cs, ncols)) { ocupada.at(c) = rs }
+        col += cs
+        while col < ncols and ocupada.at(col) > 0 { col += 1 }
+        if col >= ncols {
+          ocupada = ocupada.map(o => calc.max(o - 1, 0))
+          col = 0
+          if ocupada.all(o => o == 0) {
+            itens = (table.header(..itens.slice(0, k + 1)), ..itens.slice(k + 1))
+            cabecalho = 0
+            break
+          }
         }
       }
     }
