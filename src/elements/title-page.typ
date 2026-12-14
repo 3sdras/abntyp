@@ -182,13 +182,13 @@
       first-line-indent: 0pt,
     )
 
-    align(center)[
-      #if autor != none { upper(autor) }
+    // O espaço flexível fica fora do align: dentro dele, uma banca que não
+    // cabe na página fazia o título se sobrepor ao autor.
+    if autor != none { align(center, upper(autor)) }
 
-      #v(1fr)
+    v(1fr)
 
-      #metadata._render-titulo(titulo, subtitulo: subtitulo)
-    ]
+    align(center, metadata._render-titulo(titulo, subtitulo: subtitulo))
 
     v(1.5cm)
 
@@ -211,16 +211,19 @@
     align(center)[
       BANCA EXAMINADORA
 
+      // Banca grande: espaço menor para caber; linha e nome nunca se separam.
+      #let vao = if banca.len() > 4 { 0.9cm } else { 1.5cm }
       #for membro in banca {
-        v(1.5cm)
-        line(length: 10cm, stroke: 0.5pt)
-        if type(membro) == dictionary {
-          let titulacao = membro.at("titulacao", default: none)
-          if titulacao != none { [#titulacao ] }
-          membro.at("nome", default: none)
-          if "instituicao" in membro { linebreak(); membro.instituicao }
-          if "funcao" in membro { linebreak(); membro.funcao }
-        } else { membro }
+        block(breakable: false, above: vao, below: 0pt, {
+          line(length: 10cm, stroke: 0.5pt)
+          if type(membro) == dictionary {
+            let titulacao = membro.at("titulacao", default: none)
+            if titulacao != none { [#titulacao ] }
+            membro.at("nome", default: none)
+            if "instituicao" in membro { linebreak(); membro.instituicao }
+            if "funcao" in membro { linebreak(); membro.funcao }
+          } else { membro }
+        })
       }
     ]
 
