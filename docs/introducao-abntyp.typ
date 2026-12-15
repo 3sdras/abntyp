@@ -736,15 +736,12 @@ Assim como a capa, lê automaticamente de `dados()`. Override parcial é útil e
 
 == Ficha catalográfica
 
-A ficha catalográfica deve ser elaborada por um bibliotecário. Na maioria das instituições, o bibliotecário fornece a ficha pronta em formato PDF. Para incluí-la no documento, basta usar a função `image()` do Typst, que aceita arquivos PDF a partir da versão 0.14.0 (versão mínima exigida pelo pacote):
+A ficha catalográfica deve ser elaborada por um bibliotecário. Na maioria das instituições, o bibliotecário fornece a ficha pronta em formato PDF. Para incluí-la no documento, passe o PDF como imagem para `#ficha-catalografica` (a função `image()` do Typst aceita PDF a partir da versão 0.14.0, a mínima exigida pelo pacote). Assim a página fica no verso da folha de rosto, sem número e fora da contagem (ver @sec:paginacao); uma `#page` comum com a imagem seria contada:
 
 #exemplo[
   #raw(block: true, lang: "typst", "// Inserir a ficha catalográfica a partir de um PDF
 // fornecido pelo bibliotecário
-#page[
-  #v(1fr)
-  #image(\"ficha-catalografica.pdf\", page: 1, width: 100%)
-]")
+#ficha-catalografica(image(\"ficha-catalografica.pdf\", page: 1))")
 ]
 
 

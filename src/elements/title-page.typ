@@ -119,11 +119,22 @@
 }
 
 /// Verso da folha de rosto (ficha catalográfica)
-/// Deve ocupar a parte inferior da página
+/// Deve ocupar a parte inferior da página. A página não entra na contagem.
+/// - conteudo: o texto da ficha (vai numa moldura de 12,5 × 7,5 cm) ou a ficha
+///   em PDF do bibliotecário, como imagem: `#ficha-catalografica(image("ficha.pdf"))`
+///   (sem moldura, na largura do texto se você não der outra)
 #let ficha-catalografica(conteudo) = {
   set page(numbering: none)
   marcar-ficha()
   v(1fr)
+
+  if type(conteudo) == content and conteudo.func() == image {
+    // O caminho do PDF é resolvido no arquivo de quem chama `image()`.
+    set image(width: 100%)
+    align(center, conteudo)
+    pagebreak()
+    return
+  }
 
   align(center)[
     #box(
